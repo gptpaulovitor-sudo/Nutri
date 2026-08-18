@@ -1,0 +1,2483 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-black">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NutriAx Pro - Sistema Nutricional de Alta Performance</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              red: '#dc2626',
+              crimson: '#b91c1c',
+              darkRed: '#7f1d1d',
+              titanium: '#71717a',
+              metallic: '#e4e4e7',
+              dark: '#09090b',
+              card: '#18181b'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+  
+  <!-- Dexie.js (IndexedDB) CDN -->
+  <script src="https://unpkg.com/dexie@latest/dist/dexie.js"></script>
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Chart.js CDN for Evolution Graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="h-full bg-black text-zinc-100 flex flex-col md:flex-row antialiased selection:bg-red-600 selection:text-white">
+
+  <!-- Sidebar Navigation -->
+  <aside class="w-full md:w-64 bg-zinc-950 text-white flex flex-col shrink-0 border-r border-zinc-800/80 shadow-2xl">
+    <!-- Brand Header -->
+    <div class="p-5 border-b border-zinc-800/80 flex items-center gap-3">
+      <div class="bg-gradient-to-br from-red-600 to-rose-700 text-white p-2.5 rounded-xl font-bold shadow-lg shadow-red-950/60 border border-red-500/40">
+        <i data-lucide="flame" class="w-6 h-6 text-white"></i>
+      </div>
+      <div>
+        <h1 class="font-black tracking-tight text-lg leading-none text-white flex items-center gap-0.5">
+          Nutri<span class="text-red-500">Ax</span> <span class="text-xs bg-red-950/80 text-red-400 border border-red-800/60 px-1.5 py-0.5 rounded font-black ml-1">PRO</span>
+        </h1>
+        <p class="text-[9px] text-zinc-500 font-bold tracking-widest uppercase mt-1">NUTRIÇÃO • PERFORMANCE • RESULTADOS</p>
+      </div>
+    </div>
+
+    <!-- Active Patient Card & Dropdown Selector -->
+    <div class="mx-3 my-4 p-3.5 bg-zinc-900/90 rounded-2xl border border-zinc-800 shadow-card-dark space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-extrabold text-red-500 uppercase tracking-wider flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> Paciente Ativo
+        </span>
+        <button onclick="openNewPatientModal()" title="Cadastrar Novo Paciente" class="bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 transition-colors shadow-sm shadow-red-950">
+          <i data-lucide="user-plus" class="w-3 h-3"></i> + Novo
+        </button>
+      </div>
+
+      <select
+        id="activePatientSelect"
+        onchange="onPatientChange(this.value)"
+        class="w-full bg-zinc-950 border border-zinc-700 rounded-xl p-2 text-xs font-bold text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none"
+      >
+        <option value="paulo-vitor">Paulo Vitor R de Sousa</option>
+      </select>
+
+      <div class="text-[11px] text-zinc-300">
+        <p id="headerPatientName" class="font-bold truncate text-white">Paulo Vitor R de Sousa</p>
+        <p id="headerPatientInfo" class="text-zinc-400 text-[10px]">38 anos • 1,96 m • 116 kg</p>
+        <span id="headerPatientGoal" class="text-red-400 font-semibold text-[10px] block mt-0.5">Perda de peso</span>
+      </div>
+
+      <div class="flex gap-1.5 pt-1">
+        <button onclick="loadPatientFromCloud(activePatientId, true)" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-[10px] font-bold py-1.5 rounded-xl flex items-center justify-center gap-1 transition-colors">
+          <i data-lucide="cloud-download" class="w-3 h-3 text-red-400"></i> Baixar
+        </button>
+        <button onclick="savePatientToCloud(activePatientId)" class="flex-1 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-[10px] font-bold py-1.5 rounded-xl flex items-center justify-center gap-1 shadow-md shadow-red-950/40 transition-all">
+          <i data-lucide="cloud-upload" class="w-3 h-3 text-white"></i> Salvar
+        </button>
+      </div>
+      <button onclick="exportPrescriptionAndEvaluationPDF()" class="w-full mt-1 bg-zinc-900/90 hover:bg-zinc-800 text-red-400 hover:text-white border border-red-900/40 hover:border-red-600 text-[10px] font-bold py-1.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer">
+        <i data-lucide="file-text" class="w-3 h-3 text-red-500"></i> Exportar PDF Clínico
+      </button>
+    </div>
+
+    <nav class="px-3 py-2 flex-1 space-y-1 overflow-y-auto">
+      <button
+        id="nav-dashboard"
+        onclick="switchTab('dashboard')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-red-600/10 text-red-500 border-l-4 border-red-600 transition-colors"
+      >
+        <i data-lucide="layout-dashboard" class="w-4 h-4 text-red-500"></i>
+        Dashboard & Radar
+      </button>
+
+      <button
+        id="nav-anamnese"
+        onclick="switchTab('anamnese')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="clipboard-list" class="w-4 h-4 text-zinc-400"></i>
+        Anamnese & Perfil
+      </button>
+
+      <button
+        id="nav-exams"
+        onclick="switchTab('exams')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="flask-conical" class="w-4 h-4 text-zinc-400"></i>
+        Exames Clínicos
+      </button>
+
+      <button
+        id="nav-recall"
+        onclick="switchTab('recall')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="utensils" class="w-4 h-4 text-zinc-400"></i>
+        Recordatório Alimentar
+      </button>
+
+      <button
+        id="nav-evaluation"
+        onclick="switchTab('evaluation')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="activity" class="w-4 h-4 text-zinc-400"></i>
+        Avaliação & Antropometria
+      </button>
+
+      <button
+        id="nav-prescription"
+        onclick="switchTab('prescription')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="utensils-crossed" class="w-4 h-4 text-zinc-400"></i>
+        Prescrição & Macros
+      </button>
+
+      <button
+        id="nav-evolution"
+        onclick="switchTab('evolution')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="line-chart" class="w-4 h-4 text-zinc-400"></i>
+        Evolução Temporal
+      </button>
+
+      <button
+        id="nav-adherence"
+        onclick="switchTab('adherence')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="check-check" class="w-4 h-4 text-zinc-400"></i>
+        Controle de Adesão
+      </button>
+
+      <button
+        id="nav-foods"
+        onclick="switchTab('foods')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="database" class="w-4 h-4 text-zinc-400"></i>
+        Base de Alimentos (TACO)
+      </button>
+
+      <div class="pt-4 pb-1 px-3">
+        <span class="text-[10px] font-extrabold tracking-wider text-zinc-500 uppercase">
+          Área do Paciente
+        </span>
+      </div>
+
+      <button
+        id="nav-patientApp"
+        onclick="switchTab('patientApp')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-300 bg-red-950/40 border border-red-900/50 hover:bg-red-900/50 transition-colors"
+      >
+        <i data-lucide="smartphone" class="w-4 h-4 text-red-400"></i>
+        App do Paciente (Mobile)
+      </button>
+
+      <button
+        id="nav-backup"
+        onclick="switchTab('backup')"
+        class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-900 hover:text-white transition-colors"
+      >
+        <i data-lucide="cloud" class="w-4 h-4 text-zinc-400"></i>
+        Google Drive Backup
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-zinc-800/80 text-center text-[10px] text-zinc-500 font-mono">
+      NutriAx Pro • Dark Titanium Edition
+    </div>
+  </aside>
+
+  <!-- Main View Router -->
+  <main class="flex-1 flex flex-col overflow-y-auto bg-black p-4 md:p-6 space-y-6">
+
+    <!-- BARRA DOS 5 PILARES OFICIAIS (NUTRIAX METHODOLOGY) -->
+    <div class="max-w-7xl mx-auto w-full bg-zinc-950/90 border border-zinc-800/90 rounded-2xl p-3.5 shadow-card-dark flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 pr-3 border-r border-zinc-800">
+        <span class="text-[10px] font-black tracking-widest text-red-500 uppercase flex items-center gap-1">
+          <i data-lucide="award" class="w-3.5 h-3.5"></i> PILARES NUTRIAX
+        </span>
+      </div>
+      
+      <div class="flex-1 flex flex-wrap items-center justify-around gap-2 text-xs">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-zinc-200">
+          <i data-lucide="brain" class="w-4 h-4 text-red-500"></i>
+          <span class="font-bold text-[11px]">1. Mentalidade</span>
+        </div>
+        <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-700 hidden sm:block"></i>
+
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-zinc-200">
+          <i data-lucide="shield" class="w-4 h-4 text-red-500"></i>
+          <span class="font-bold text-[11px]">2. Disciplina</span>
+        </div>
+        <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-700 hidden sm:block"></i>
+
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-red-950/40 border border-red-800/60 text-red-300 font-bold shadow-sm shadow-red-950">
+          <i data-lucide="utensils" class="w-4 h-4 text-red-500"></i>
+          <span class="text-[11px]">3. Nutrição</span>
+        </div>
+        <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-700 hidden sm:block"></i>
+
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-zinc-200">
+          <i data-lucide="trending-up" class="w-4 h-4 text-red-500"></i>
+          <span class="font-bold text-[11px]">4. Performance</span>
+        </div>
+        <i data-lucide="chevron-right" class="w-3 h-3 text-zinc-700 hidden sm:block"></i>
+
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-zinc-200">
+          <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+          <span class="font-bold text-[11px]">5. Resultado</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. DASHBOARD TAB -->
+    <section id="tab-dashboard" class="max-w-7xl mx-auto space-y-6 w-full">
+      <div class="bg-gradient-to-br from-zinc-900 via-zinc-950 to-black text-white rounded-3xl p-6 border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <span class="bg-red-500/20 text-red-400 text-xs font-bold px-3 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5 w-fit">
+            <i data-lucide="activity" class="w-3.5 h-3.5 text-red-500"></i> Dashboard Clínico & Metabólico
+          </span>
+          <h1 id="dashPatientName" class="text-2xl md:text-3xl font-black mt-2 text-white">Paulo Vitor R de Sousa</h1>
+          <p id="dashPatientInfo" class="text-zinc-400 text-xs mt-1">
+            38 anos • 1,96 m • 116 kg • Objetivo: <span id="dashPatientGoal" class="text-red-400 font-semibold">Perda de peso</span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="bg-zinc-900/90 p-4 rounded-2xl border border-zinc-800 text-center shadow-inner">
+            <span class="text-[10px] text-zinc-400 block font-bold uppercase tracking-wider">TMB Katch</span>
+            <span class="text-xl font-black text-white"><span id="dashTmb">2715</span> <span class="text-xs text-zinc-400 font-normal">kcal</span></span>
+          </div>
+          <div class="bg-red-950/60 border border-red-800/80 p-4 rounded-2xl text-center shadow-lg shadow-red-950/40">
+            <span class="text-[10px] text-red-300 block font-bold uppercase tracking-wider">Alvo Calórico</span>
+            <span class="text-xl font-black text-red-400"><span id="dashCaloricTarget">3739</span> <span class="text-xs text-red-300 font-normal">kcal</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- NutriAx Score Card -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-zinc-950 text-white rounded-3xl p-6 border border-zinc-800 shadow-2xl flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center mb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-red-400 flex items-center gap-1.5">
+                <i data-lucide="flame" class="w-4 h-4 text-red-500"></i> ÍNDICE NUTRIAX
+              </span>
+              <span id="dashScoreBadge" class="bg-red-500/20 text-red-400 text-xs px-2.5 py-1 rounded-full font-bold border border-red-500/30">
+                Alta Performance
+              </span>
+            </div>
+
+            <div class="my-6 text-center">
+              <div class="inline-flex items-baseline justify-center">
+                <span id="dashScoreValue" class="text-6xl font-black text-white tracking-tight">87</span>
+                <span class="text-xl text-zinc-400 font-bold ml-1">/100</span>
+              </div>
+              <p class="text-xs text-zinc-400 mt-2">Performance Metabólica Integrada</p>
+            </div>
+
+            <div class="bg-zinc-900/90 rounded-2xl p-4 border border-zinc-800 space-y-2 text-xs">
+              <div class="flex justify-between items-center"><span class="text-zinc-400">Idade Cronológica</span><span id="dashChronoAge" class="font-bold text-white">38 anos</span></div>
+              <div class="flex justify-between items-center"><span class="text-zinc-400">Idade Metabólica Est.</span><span id="dashMetabolicAge" class="font-bold text-red-400">30 anos</span></div>
+              <div class="pt-2 border-t border-zinc-800 flex justify-between items-center"><span class="text-zinc-400">Diferença</span><span id="dashAgeDiff" class="font-bold text-red-400 bg-red-950/80 border border-red-800/80 px-2 py-0.5 rounded-lg">-8 anos (Mais jovem)</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Radar 6D -->
+        <div class="lg:col-span-2 bg-zinc-900/90 rounded-3xl p-6 border border-zinc-800 shadow-card-dark space-y-4">
+          <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
+            <h2 class="font-bold text-white text-lg flex items-center gap-2">
+              <i data-lucide="activity" class="w-5 h-5 text-red-500"></i> Radar Metabólico NutriAx (6 Dimensões)
+            </h2>
+            <span id="radarOverallLabel" class="text-xs font-mono text-zinc-400 font-bold">Diagnóstico Clínico</span>
+          </div>
+
+          <div class="space-y-3 pt-1" id="radarDimensionsContainer">
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span id="radarFfmiLabel" class="text-zinc-300">Massa Muscular (FFMI: 28.26)</span>
+                <span id="radarFfmiScore" class="text-red-400 font-bold">100/100 • Excelente</span>
+              </div>
+              <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="radarFfmiBar" class="h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-full transition-all duration-500" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span id="radarPotencialLabel" class="text-zinc-300">Potencial Metabólico Estimado</span>
+                <span id="radarPotencialScore" class="text-red-400 font-bold">100/100 • Excelente</span>
+              </div>
+              <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="radarPotencialBar" class="h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-full transition-all duration-500" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span id="radarRiscoLabel" class="text-zinc-300">Risco Central (RCEst: 0.46)</span>
+                <span id="radarRiscoScore" class="text-red-400 font-bold">94/100 • Excelente</span>
+              </div>
+              <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="radarRiscoBar" class="h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-full transition-all duration-500" style="width: 94%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span id="radarReservaLabel" class="text-zinc-300">Reserva Muscular Antropométrica</span>
+                <span id="radarReservaScore" class="text-red-400 font-bold">88/100 • Excelente</span>
+              </div>
+              <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="radarReservaBar" class="h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-full transition-all duration-500" style="width: 88%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span id="radarGorduraLabel" class="text-zinc-300">Composição Corporal (%G: 6.42%)</span>
+                <span id="radarGorduraScore" class="text-amber-400 font-bold">70/100 • Foco de Ajuste</span>
+              </div>
+              <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="radarGorduraBar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 70%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span id="radarAdesaoLabel" class="text-zinc-300">Adesão ao Plano Nutricional</span>
+                <span id="radarAdesaoScore" class="text-red-400 font-bold">90/100 • Muito Alta</span>
+              </div>
+              <div class="w-full h-2.5 bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="radarAdesaoBar" class="h-full bg-gradient-to-r from-red-600 to-rose-500 rounded-full transition-all duration-500" style="width: 90%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.1 ANAMNESE & PERFIL TAB (ABA 01 & TREINO) -->
+    <section id="tab-anamnese" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <!-- Header Banner -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5">
+              <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-red-500"></i> Módulo 01: Coleta de Dados & Perfil
+            </span>
+            <span id="anamnesePatientTag" class="text-xs text-zinc-400 font-bold">Paulo Vitor R de Sousa</span>
+          </div>
+          <h1 class="text-2xl font-black text-white mt-1">Anamnese Clínica, Rotina & Treino</h1>
+          <p class="text-xs text-zinc-400">Dados fundamentais para cálculo do Fator de Atividade (FA), TMB e adesão ao plano.</p>
+        </div>
+
+        <button onclick="savePatientAnamnese()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/40 flex items-center gap-2 transition-all shrink-0">
+          <i data-lucide="save" class="w-4 h-4"></i> Salvar Anamnese
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- 1. Perfil Clínico & Objetivos -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs text-white">
+          <h2 class="font-black text-white text-sm flex items-center gap-2 border-b border-zinc-800 pb-3">
+            <i data-lucide="target" class="w-4 h-4 text-red-500"></i> 1. Objetivo & Perfil Clínico
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Objetivo Principal</label>
+              <select id="anamneseObjective" onchange="onAnamneseObjectiveOrWeightChange()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Perda de peso">Perda de peso (Cutting / Déficit)</option>
+                <option value="Hipertrofia">Hipertrofia (Bulking Limpo)</option>
+                <option value="Recomposição Corporal">Recomposição Corporal</option>
+                <option value="Performance Esportiva">Performance Esportiva</option>
+                <option value="Manutenção e Saúde">Manutenção e Saúde</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Tipo de Paciente</label>
+              <select id="anamnesePatientType" onchange="onAnamnesePatientTypeChange()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Praticante recreativo">Praticante recreativo</option>
+                <option value="Atleta amador">Atleta amador</option>
+                <option value="Atleta de alto rendimento">Atleta de alto rendimento</option>
+                <option value="Sedentário">Sedentário</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Peso Habitual (kg)</label>
+              <input id="anamneseUsualWeight" type="number" step="0.1" oninput="onAnamneseObjectiveOrWeightChange()" placeholder="Ex: 75.0" class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+            </div>
+
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label class="block font-bold text-zinc-300">Peso Alvo / Meta (kg)</label>
+                <span class="text-[10px] text-red-400 font-semibold font-mono">Calculado Automático</span>
+              </div>
+              <input id="anamneseTargetWeight" type="number" step="0.1" placeholder="Calculado automaticamente" class="w-full p-2.5 bg-zinc-950 border border-red-900/50 rounded-xl font-black text-red-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Patologias & Condições Clínicas</label>
+            <input id="anamneseClinicalNotes" type="text" oninput="_scheduleAnamneseSave()" placeholder="Ex: Hipertensão, Diabetes, Hipotireoidismo, Nenhuma..." class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-medium text-white">
+          </div>
+
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Alergias & Intolerâncias Alimentares</label>
+            <input id="anamneseDietaryRestrictions" type="text" oninput="_scheduleAnamneseSave()" placeholder="Ex: Lactose, Glúten, Frutos do Mar, Nenhuma..." class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-medium text-white">
+          </div>
+        </div>
+
+        <!-- 2. Rotina & Hábitos de Cozinha -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs text-white">
+          <h2 class="font-black text-white text-sm flex items-center gap-2 border-b border-zinc-800 pb-3">
+            <i data-lucide="chef-hat" class="w-4 h-4 text-red-500"></i> 2. Rotina & Disponibilidade de Cozinha
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Disponibilidade para Cozinhar</label>
+              <select id="anamneseCookingAvailability" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Baixa">Baixa (Necessita refeições rápidas / práticas)</option>
+                <option value="Moderada" selected>Moderada (Cozinha algumas refeições)</option>
+                <option value="Alta">Alta (Prepara marmitas e cozinha diariamente)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Quem Prepara as Refeições</label>
+              <select id="anamneseMealPreparer" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="O próprio paciente">O próprio paciente</option>
+                <option value="Cônjuge / Família">Cônjuge / Família</option>
+                <option value="Restaurante / Marmita comprada">Restaurante / Marmita comprada</option>
+                <option value="Cozinheira / Funcionária">Cozinheira / Funcionária</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Consumo Hídrico Diário (L)</label>
+              <input id="anamneseWaterIntake" type="number" step="0.5" oninput="_scheduleAnamneseSave()" placeholder="3.0" class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-blue-400">
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Hábito Intestinal</label>
+              <select id="anamneseBowelHabit" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Regular (1x a 2x/dia)" selected>Regular (1x a 2x/dia)</option>
+                <option value="Constipado (&lt; 3x/semana)">Constipado (&lt; 3x/semana)</option>
+                <option value="Líquido / Diarreico">Líquido / Diarreico</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Rotina de Atividade Não-Exercício (NEAT)</label>
+            <select id="anamneseNeatRoutine" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+              <option value="Leve">Leve (Trabalho sentado, escritório, home-office)</option>
+              <option value="Moderado" selected>Moderado (Em pé parte do dia, caminhadas leves)</option>
+              <option value="Intenso">Intenso (Trabalho braçal, movimento contínuo)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Aversões Alimentares Fortes</label>
+            <input id="anamneseFoodAversions" type="text" oninput="_scheduleAnamneseSave()" placeholder="Ex: Fígado, Berinjela, Peixe, Nenhum..." class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-medium text-white">
+          </div>
+
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Alimentos Preferidos / Não Abre Mão</label>
+            <input id="anamnesePreferredFoods" type="text" oninput="_scheduleAnamneseSave()" placeholder="Ex: Café, Frango grelhado, Frutas..." class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-medium text-white">
+          </div>
+        </div>
+
+        <!-- 3. Perfil de Treino & Atividade Física -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs text-white">
+          <h2 class="font-black text-white text-sm flex items-center gap-2 border-b border-zinc-800 pb-3">
+            <i data-lucide="dumbbell" class="w-4 h-4 text-red-500"></i> 3. Perfil de Treino & Exercício
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Modalidade Principal</label>
+              <select id="anamneseWorkoutType" onchange="onAnamneseWorkoutTypeChange()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Musculação / Força" selected>Musculação / Força (Hipertrofia)</option>
+                <option value="Crossfit & Funcional">Crossfit & Funcional</option>
+                <option value="Endurance & Corrida">Endurance / Corrida / Ciclismo</option>
+                <option value="Misto (Força + Cardio)">Misto (Força + Cardio)</option>
+                <option value="Nenhum (Sedentário)">Nenhum (Sedentário)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Frequência Semanal</label>
+              <select id="anamneseWorkoutFrequency" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="0x/semana">0x / semana (Nenhum)</option>
+                <option value="2x/semana">2x / semana</option>
+                <option value="3x/semana">3x / semana</option>
+                <option value="4x/semana">4x / semana</option>
+                <option value="5x/semana" selected>5x / semana</option>
+                <option value="6x/semana">6x / semana</option>
+                <option value="7x/semana">7x / semana</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Duração Média</label>
+              <select id="anamneseWorkoutDuration" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="45 min">45 min</option>
+                <option value="60 min" selected>60 min</option>
+                <option value="75 min">75 min</option>
+                <option value="90 min">90 min</option>
+                <option value="120 min">120 min</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Intensidade do Treino</label>
+              <select id="anamneseWorkoutIntensity" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Leve">Leve (Caminhadas, ritmo leve)</option>
+                <option value="Moderada" selected>Moderada (RPE 6-7)</option>
+                <option value="Alta">Alta / Vigorosa (RPE 8-10, falha)</option>
+              </select>
+            </div>
+
+            <div class="col-span-2">
+              <label class="block font-bold text-zinc-300 mb-1">Horário Habitual de Treino</label>
+              <input id="anamneseWorkoutTime" type="text" oninput="_scheduleAnamneseSave()" placeholder="Ex: Manhã (07:00), Noite (19:00)..." class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Sono, Estresse & Recuperação -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs text-white">
+          <h2 class="font-black text-white text-sm flex items-center gap-2 border-b border-zinc-800 pb-3">
+            <i data-lucide="moon" class="w-4 h-4 text-red-500"></i> 4. Sono, Estresse & Fator de Atividade
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Horas de Sono / Noite</label>
+              <input id="anamneseSleepHours" type="number" step="0.5" value="7.5" oninput="_scheduleAnamneseSave()" class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Qualidade do Sono</label>
+              <select id="anamneseSleepQuality" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Excelente">Excelente (Descansa bem, sem despertares)</option>
+                <option value="Boa" selected>Boa (Sono reparador)</option>
+                <option value="Regular">Regular (Acorda cansado às vezes)</option>
+                <option value="Ruim">Ruim (Insônia / Sono fragmentado)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Nível de Estresse</label>
+              <select id="anamneseStressLevel" onchange="_scheduleAnamneseSave()" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+                <option value="Baixo">Baixo</option>
+                <option value="Moderado" selected>Moderado</option>
+                <option value="Alto">Alto / Muito Estressante</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block font-bold text-zinc-300 mb-1">Fator de Atividade (FA) Calculado</label>
+              <div class="flex gap-2">
+                <input id="anamneseActivityFactor" type="number" step="0.01" value="1.55" oninput="_scheduleAnamneseSave()" class="w-24 p-2.5 border border-zinc-700 rounded-xl font-black text-center text-red-400 bg-zinc-950">
+                <button onclick="applyAnamneseFAToEvaluation()" class="flex-1 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 font-bold px-3 rounded-xl text-[11px] transition-colors">
+                  Aplicar ao GET
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl">
+            <span class="font-bold text-white block text-xs mb-0.5">💡 Diagnóstico do Fator de Atividade:</span>
+            <p id="anamneseFADescription" class="text-zinc-400 text-[11px] leading-relaxed">
+              Musculação 6x/semana + Rotina Moderada + Sono 7.5h geram um <strong>FA de 1.55 (Moderadamente Ativo)</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.1 EXAMES CLÍNICOS & MOTOR DE CONDUTAS TAB (ABA 02) -->
+    <section id="tab-exams" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <!-- Header Banner -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5">
+              <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-red-500"></i> Módulo 02: Avaliação Bioquímica Laboratorial
+            </span>
+            <span id="examsPatientTag" class="text-xs text-zinc-400 font-bold">Paulo Vitor</span>
+          </div>
+          <h1 class="text-2xl font-black text-white mt-1">Exames Clínicos & Motor de Condutas</h1>
+          <p class="text-xs text-zinc-400">Registro de biomarcadores sanguíneos e geração automática de condutas nutricionais baseadas em evidências.</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-zinc-400 mb-0.5">Data da Coleta / Laudo</label>
+            <input id="examDateInput" type="date" value="2026-06-20" class="bg-zinc-900 border border-zinc-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-red-600 outline-none">
+          </div>
+          <button onclick="saveClinicalExams()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/40 flex items-center gap-2 transition-all self-end">
+            <i data-lucide="save" class="w-4 h-4"></i> Salvar Exames
+          </button>
+        </div>
+      </div>
+
+      <!-- Biomarkers Form Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 1. Glicemia & Insulina -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+            <h3 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4 text-red-500"></i> Metabolismo Glicêmico
+            </h3>
+            <span id="badgeHomaIR" class="bg-zinc-950 text-zinc-300 border border-zinc-700 text-[10px] font-bold px-2 py-0.5 rounded-md font-mono">HOMA-IR: 3.65</span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Glicemia de Jejum (mg/dL)</span>
+                <span class="text-zinc-500 text-[10px]">Ref: 70 - 99</span>
+              </div>
+              <input id="examGlucose" type="number" step="1" value="104" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-black text-red-400 focus:ring-2 focus:ring-red-600 outline-none">
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Insulina Basal (µIU/mL)</span>
+                <span class="text-zinc-500 text-[10px]">Ref: 2.6 - 24.9</span>
+              </div>
+              <input id="examInsulin" type="number" step="0.1" value="14.2" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 outline-none">
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Hemoglobina Glicada - HbA1c (%)</span>
+                <span class="text-zinc-500 text-[10px]">Ref: &lt; 5.7%</span>
+              </div>
+              <input id="examHba1c" type="number" step="0.1" value="5.8" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Perfil Lipídico -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+            <h3 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="heart-pulse" class="w-4 h-4 text-red-500"></i> Perfil Lipídico
+            </h3>
+            <span class="text-zinc-500 text-[10px]">Cardiovascular</span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="font-bold text-zinc-300">Colesterol Total</span>
+                </div>
+                <input id="examTotalCholesterol" type="number" step="1" value="215" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="font-bold text-zinc-300">HDL (mg/dL)</span>
+                </div>
+                <input id="examHdl" type="number" step="1" value="44" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-red-400">
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">LDL-Colesterol (mg/dL)</span>
+                <span class="text-zinc-500 text-[10px]">Meta: &lt; 130</span>
+              </div>
+              <input id="examLdl" type="number" step="1" value="138" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-black text-white">
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Triglicerídeos (mg/dL)</span>
+                <span class="text-zinc-500 text-[10px]">Meta: &lt; 150</span>
+              </div>
+              <input id="examTriglycerides" type="number" step="1" value="165" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Função Hepática & Renal -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+            <h3 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-red-500"></i> Hepático & Renal
+            </h3>
+            <span class="text-zinc-500 text-[10px]">Filtração</span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-zinc-300 mb-1">TGO / AST (U/L)</label>
+                <input id="examTgo" type="number" step="1" value="32" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+              <div>
+                <label class="block font-bold text-zinc-300 mb-1">TGP / ALT (U/L)</label>
+                <input id="examTgp" type="number" step="1" value="38" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-zinc-300 mb-1">Creatinina (mg/dL)</label>
+                <input id="examCreatinine" type="number" step="0.01" value="1.05" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+              <div>
+                <label class="block font-bold text-zinc-300 mb-1">Ureia (mg/dL)</label>
+                <input id="examUrea" type="number" step="1" value="36" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Ácido Úrico (mg/dL)</span>
+                <span class="text-zinc-500 text-[10px]">Ref: &lt;= 7.0</span>
+              </div>
+              <input id="examUricAcid" type="number" step="0.1" value="6.2" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Micronutrientes, Vitaminas & Tireoide -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3 text-xs">
+          <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+            <h3 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-red-500"></i> Vitaminas & Minerais
+            </h3>
+            <span class="text-zinc-500 text-[10px]">Otimização</span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Vitamina D 25-OH (ng/mL)</span>
+                <span class="text-zinc-500 text-[10px]">Meta: 30 - 60</span>
+              </div>
+              <input id="examVitaminD" type="number" step="1" value="24" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-black text-amber-400">
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="font-bold text-zinc-300">Vitamina B12 (pg/mL)</span>
+                <span class="text-zinc-500 text-[10px]">Meta: &gt; 450</span>
+              </div>
+              <input id="examVitaminB12" type="number" step="1" value="460" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-zinc-300 mb-1">Ferritina (ng/mL)</label>
+                <input id="examFerritin" type="number" step="1" value="180" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+              <div>
+                <label class="block font-bold text-zinc-300 mb-1">TSH (µIU/mL)</label>
+                <input id="examTsh" type="number" step="0.1" value="2.1" oninput="onClinicalExamsInput()" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-bold text-white">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Motor de Alertas & Condutas Nutricionais Inteligentes -->
+      <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 border-b border-zinc-800 pb-3">
+          <div>
+            <h2 class="font-black text-white text-base flex items-center gap-2">
+              <i data-lucide="brain-circuit" class="w-5 h-5 text-red-500"></i> Diagnóstico Bioquímico & Condutas Nutricionais Sugeridas
+            </h2>
+            <p class="text-xs text-zinc-400">Diretrizes automáticas de conduta calculadas em tempo real com base nos biomarcadores.</p>
+          </div>
+          <div id="examsSummaryCounters" class="flex gap-2 text-xs font-bold">
+            <!-- Badges renderizados dinamicamente -->
+          </div>
+        </div>
+
+        <div id="clinicalAlertsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Injetado dinamicamente pelo analyzeClinicalExams() -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.2 RECORDATÓRIO ALIMENTAR TAB (ABA 03 / DIETA BASAL) -->
+    <section id="tab-recall" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <!-- Header Banner -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5">
+              <i data-lucide="utensils" class="w-3.5 h-3.5 text-red-500"></i> Módulo 03: Ingestão Habitual Basal
+            </span>
+            <span class="text-xs text-zinc-400 font-bold">Recordatório 24 Horas</span>
+          </div>
+          <h1 class="text-2xl font-black text-white mt-1">Recordatório Alimentar do Paciente</h1>
+          <p class="text-xs text-zinc-400">Registro do que o paciente consome atualmente para comparar com o plano prescrito.</p>
+        </div>
+
+        <div class="flex gap-2">
+          <button onclick="clearDietaryRecall()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold px-4 py-3 rounded-2xl text-xs border border-zinc-700 transition-all">
+            Limpar
+          </button>
+          <button onclick="saveDietaryRecallToPatient()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/40 flex items-center gap-2 transition-all">
+            <i data-lucide="save" class="w-4 h-4"></i> Salvar Recordatório
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Totals Bar & Comparison Card -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Totais da Dieta Basal Habitual -->
+        <div class="lg:col-span-2 bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl space-y-4">
+          <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+            <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Ingestão Habitual Atual (Recordatório)</span>
+            <span class="bg-red-950/80 text-red-400 border border-red-800/80 text-[11px] px-2.5 py-0.5 rounded-full font-bold">Consumo Basal</span>
+          </div>
+
+          <div class="grid grid-cols-5 gap-3 text-center">
+            <div class="bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800"><span class="text-[11px] text-zinc-400 block font-medium">Energia</span><span id="recallKcal" class="text-xl font-black text-red-400">1783</span><span class="text-[10px] text-zinc-500 block">kcal</span></div>
+            <div class="bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800"><span class="text-[11px] text-zinc-400 block font-medium">Proteína</span><span id="recallProtein" class="text-xl font-black text-white">94g</span><span class="text-[10px] text-zinc-500 block">total</span></div>
+            <div class="bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800"><span class="text-[11px] text-zinc-400 block font-medium">Carboidrato</span><span id="recallCarb" class="text-xl font-black text-white">211g</span><span class="text-[10px] text-zinc-500 block">total</span></div>
+            <div class="bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800"><span class="text-[11px] text-zinc-400 block font-medium">Lipídios</span><span id="recallLipid" class="text-xl font-black text-white">54g</span><span class="text-[10px] text-zinc-500 block">total</span></div>
+            <div class="bg-zinc-900/90 p-3 rounded-2xl border border-zinc-800"><span class="text-[11px] text-zinc-400 block font-medium">Fibras</span><span id="recallFiber" class="text-xl font-black text-zinc-200">22g</span><span class="text-[10px] text-zinc-500 block">total</span></div>
+          </div>
+        </div>
+
+        <!-- Card Comparativo: Basal vs Prescrito -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3 text-xs">
+          <h3 class="font-black text-white text-sm flex items-center gap-2">
+            <i data-lucide="scale" class="w-4 h-4 text-red-500"></i> Comparativo Basal vs Prescrição
+          </h3>
+          <div class="space-y-2 pt-1">
+            <div class="flex justify-between items-center p-2.5 bg-zinc-950 rounded-xl border border-zinc-800">
+              <span class="text-zinc-400 font-medium">Calorias (Atual vs Meta):</span>
+              <span id="recallDiffKcal" class="font-black text-white font-mono">1783 vs 1890 kcal</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 bg-zinc-950 rounded-xl border border-zinc-800">
+              <span class="text-zinc-400 font-medium">Proteína (Atual vs Meta):</span>
+              <span id="recallDiffProt" class="font-black text-red-400 font-mono">94g vs 191g (+97g)</span>
+            </div>
+            <div class="flex justify-between items-center p-2.5 bg-zinc-950 rounded-xl border border-zinc-800">
+              <span class="text-zinc-400 font-medium">Balanço Energético:</span>
+              <span id="recallEnergyBalance" class="font-bold text-amber-400">Déficit Basal</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Item Builder (Recordatório) -->
+      <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs">
+        <div class="flex items-center justify-between">
+          <h2 class="font-black text-white text-sm flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-red-500"></i> Inserir Alimento no Recordatório Habitual
+          </h2>
+          <span class="text-zinc-400 text-[11px]">Busca em tempo real na base TACO/TBCA + Unidades</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <!-- Refeição -->
+          <div class="md:col-span-3">
+            <label class="block font-bold text-zinc-300 mb-1">Refeição Habitual</label>
+            <select id="recallMealSelect" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+              <option value="Café da manhã">Café da manhã</option>
+              <option value="Lanche manhã">Lanche manhã</option>
+              <option value="Almoço">Almoço</option>
+              <option value="Lanche tarde">Lanche tarde</option>
+              <option value="Jantar">Jantar</option>
+              <option value="Ceia">Ceia</option>
+            </select>
+          </div>
+
+          <!-- Buscar Alimento -->
+          <div class="md:col-span-4 relative">
+            <label class="block font-bold text-zinc-300 mb-1">Buscar Alimento</label>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-3"></i>
+              <input
+                id="recallSearchInput"
+                type="text"
+                placeholder="Ex: Pão, Queijo, Café, Arroz..."
+                oninput="handleRecallFoodSearchAutocomplete(this.value)"
+                class="w-full pl-9 pr-3 py-2.5 border border-zinc-700 bg-zinc-950 text-white rounded-xl font-bold focus:ring-2 focus:ring-red-600 focus:outline-none"
+              />
+            </div>
+            <div id="recallFoodSearchDropdown" class="absolute left-0 right-0 top-full mt-1 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl max-h-56 overflow-y-auto z-30 hidden"></div>
+          </div>
+
+          <!-- Quantidade e Unidade -->
+          <div class="md:col-span-3">
+            <label class="block font-bold text-zinc-300 mb-1">Quantidade & Unidade</label>
+            <div class="flex gap-1.5">
+              <input
+                id="recallQtyInput"
+                type="number"
+                step="0.1"
+                min="0.1"
+                value="2"
+                oninput="updateRecallLivePreview()"
+                class="w-20 p-2.5 border border-zinc-700 rounded-xl font-black text-center text-white bg-zinc-950 focus:ring-2 focus:ring-red-600 outline-none"
+              />
+              <select
+                id="recallUnitSelect"
+                onchange="updateRecallLivePreview()"
+                class="flex-1 p-2.5 border border-zinc-700 rounded-xl font-bold text-zinc-200 bg-zinc-950 focus:ring-2 focus:ring-red-600 outline-none"
+              >
+                <option value="unid">Unid (Unidades)</option>
+                <option value="g">g / ml (Gramas)</option>
+                <option value="fatia">Fatia(s)</option>
+                <option value="col_sopa">Col. de Sopa</option>
+                <option value="col_sobremesa">Col. Sobremesa</option>
+                <option value="col_cha">Col. de Chá</option>
+                <option value="concha">Concha(s)</option>
+                <option value="scoop">Scoop (Dosador)</option>
+                <option value="copo">Copo (200ml)</option>
+                <option value="xicara">Xícara</option>
+                <option value="file">Filé / Bife</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Botão Adicionar -->
+          <div class="md:col-span-2">
+            <button
+              onclick="handleAddRecallItem()"
+              class="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-black py-2.5 px-4 rounded-xl shadow-lg shadow-red-950/40 flex items-center justify-center gap-1.5 transition-all"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i> Adicionar
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Conversion Calculation Card -->
+        <div id="recallLivePreviewBox" class="p-3 bg-zinc-950 border border-zinc-800 rounded-2xl flex flex-wrap items-center justify-between text-xs text-zinc-300 font-bold">
+          <div class="flex items-center gap-2">
+            <span class="p-1 bg-red-600/20 text-red-400 border border-red-600/40 rounded-md text-[10px]">CÁLCULO ATIVO</span>
+            <span id="recallLivePreviewText">Selecione um alimento para visualizar o cálculo de unidades e macros.</span>
+          </div>
+          <div id="recallLivePreviewMacros" class="font-mono text-[11px] text-red-400 font-bold"></div>
+        </div>
+      </div>
+
+      <!-- Meal Groups Container for Dietary Recall -->
+      <div id="recallMealContainer"></div>
+    </section>
+
+    <!-- 2. EVALUATION TAB -->
+    <section id="tab-evaluation" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5 w-fit">
+            <i data-lucide="activity" class="w-3.5 h-3.5 text-red-500"></i> Módulo 04: Avaliação Antropométrica & Composição Corporal
+          </span>
+          <h1 class="text-2xl font-black text-white mt-1">Avaliação & Antropometria</h1>
+          <p class="text-xs text-zinc-400">Jackson & Pollock 7-Dobras, Equação de Siri, Índices de Risco e Projeção Preditiva.</p>
+        </div>
+
+        <div class="flex gap-2 shrink-0">
+          <button onclick="applyAnamneseFAToEvaluation()" class="bg-zinc-950 hover:bg-zinc-800 text-zinc-300 font-bold px-4 py-3 rounded-2xl text-xs border border-zinc-700 flex items-center gap-1.5 transition-all shadow-sm">
+            <i data-lucide="refresh-cw" class="w-4 h-4 text-red-400"></i> Puxar FA da Anamnese
+          </button>
+          <button onclick="openNewAssessmentModal()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/50 flex items-center gap-2 transition-all">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> + Salvar Avaliação
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Input Form -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs">
+          <h2 class="font-bold text-white text-sm border-b border-zinc-800 pb-2 flex items-center gap-2">
+            <i data-lucide="user" class="w-4 h-4 text-red-500"></i> Entradas do Paciente
+          </h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-semibold mb-1 text-zinc-300">Sexo</label><select id="evalGender" onchange="onEvalGenderChange(this.value); onEvaluationPatientInput();" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl text-white font-bold"><option value="Masculino">Masculino</option><option value="Feminino">Feminino</option></select></div>
+            <div><label class="block font-semibold mb-1 text-zinc-300">Idade</label><input id="evalAge" type="number" oninput="onEvaluationPatientInput()" placeholder="Idade" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl text-white font-bold"></div>
+            <div><label class="block font-semibold mb-1 text-zinc-300">Altura (m)</label><input id="evalHeight" type="number" step="0.01" oninput="onEvaluationPatientInput()" placeholder="Altura" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-black text-white"></div>
+            <div><label class="block font-semibold mb-1 text-zinc-300">Peso (kg)</label><input id="evalWeight" type="number" step="0.1" oninput="onEvaluationPatientInput()" placeholder="Peso" class="w-full p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-black text-white"></div>
+            
+            <div class="col-span-2">
+              <label class="block font-semibold mb-1 text-red-400 flex justify-between items-center">
+                <span>Fator de Atividade (FA - Anamnese)</span>
+                <span class="text-[10px] text-zinc-500 font-mono">Sincronizado</span>
+              </label>
+              <input id="evalActivityFactor" type="number" step="0.01" oninput="onEvaluationPatientInput()" class="w-full p-2 border border-red-900/60 rounded-xl font-black text-red-400 bg-red-950/30 focus:ring-2 focus:ring-red-600 outline-none">
+            </div>
+
+            <!-- Seletor Visual de Shape e Percentual de Gordura Alvo -->
+            <div class="col-span-2 space-y-1.5 pt-1">
+              <div class="flex justify-between items-center">
+                <label class="block font-bold text-zinc-200 text-xs">
+                  % Gordura Alvo / Desejado
+                </label>
+                <button
+                  type="button"
+                  onclick="openShapeGuideModal()"
+                  class="bg-zinc-800 hover:bg-zinc-700 text-red-400 border border-zinc-700 px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                >
+                  <i data-lucide="target" class="w-3.5 h-3.5 text-red-500"></i> Definir por Shape Visual
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input
+                  id="evalTargetFatPercent"
+                  type="number"
+                  step="0.5"
+                  value="10.0"
+                  oninput="onTargetBodyFatInputChange(this.value)"
+                  class="flex-1 p-2 bg-zinc-950 border border-zinc-700 rounded-xl font-black text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none"
+                >
+                <span id="shapeCategoryBadge" class="bg-red-950/80 text-red-400 border border-red-800/80 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">
+                  Definido (10%)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1. Dobras Cutâneas (Jackson & Pollock 7 + Bicipital + Panturrilha) -->
+          <h2 class="font-bold text-white text-sm border-b border-zinc-800 pb-2 pt-3 flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <i data-lucide="ruler" class="w-4 h-4 text-red-500"></i> Dobras Cutâneas (mm)
+            </span>
+            <span class="text-[10px] text-zinc-500 font-mono">Adipômetro JP7+</span>
+          </h2>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div><label class="block mb-1 text-zinc-400 font-medium">Peitoral</label><input id="skChest" type="number" step="0.5" value="5" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Axilar Média</label><input id="skAxillary" type="number" step="0.5" value="9" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Tricipital</label><input id="skTriceps" type="number" step="0.5" value="8" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Bicipital</label><input id="skBiceps" type="number" step="0.5" value="4" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Subescapular</label><input id="skSubscapular" type="number" step="0.5" value="10" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Abdominal</label><input id="skAbdominal" type="number" step="0.5" value="25" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg font-black text-red-400"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Supra-ilíaca</label><input id="skSuprailiac" type="number" step="0.5" value="22" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Coxa</label><input id="skThigh" type="number" step="0.5" value="10" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div class="col-span-2"><label class="block mb-1 text-zinc-400 font-medium">Panturrilha Medial</label><input id="skCalfFold" type="number" step="0.5" value="6" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+          </div>
+
+          <!-- 2. Circunferências Corporais (Perimetria Completa) -->
+          <h2 class="font-bold text-white text-sm border-b border-zinc-800 pb-2 pt-3 flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <i data-lucide="tape" class="w-4 h-4 text-red-500"></i> Circunferências (cm)
+            </span>
+            <span class="text-[10px] text-zinc-500 font-mono">Fita Métrica</span>
+          </h2>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div><label class="block mb-1 text-zinc-400 font-medium">Cintura</label><input id="circWaist" type="number" step="0.5" value="90" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg font-black text-red-400"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Quadril</label><input id="circHip" type="number" step="0.5" value="100" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg font-black text-white"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Abdômen</label><input id="circAbdomen" type="number" step="0.5" value="94" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Tórax / Peitoral</label><input id="circChest" type="number" step="0.5" value="112" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Braço Relaxado</label><input id="circArmRelaxed" type="number" step="0.5" value="38" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Braço Contraído</label><input id="circArm" type="number" step="0.5" value="41" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Antebraço</label><input id="circForearm" type="number" step="0.5" value="32" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Coxa Média</label><input id="circThigh" type="number" step="0.5" value="62" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Panturrilha</label><input id="circCalf" type="number" step="0.5" value="39" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+            <div><label class="block mb-1 text-zinc-400 font-medium">Pescoço</label><input id="circNeck" type="number" step="0.5" value="40" oninput="updateEvaluationCalculations()" class="w-full p-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-white font-bold"></div>
+          </div>
+        </div>
+
+        <!-- Calculated Live Results -->
+        <div class="lg:col-span-2 space-y-6">
+          <!-- 1. Cálculo Energético & Comparativo Multi-Equações -->
+          <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+              <h2 class="font-bold text-xs text-red-400 uppercase tracking-wider flex items-center gap-2">
+                <i data-lucide="flame" class="w-4 h-4 text-red-500"></i> Cálculo Energético Katch-McArdle & Comparativo
+              </h2>
+              <span class="text-[10px] text-zinc-400 font-mono">Balanço Energético</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 text-center">
+              <div class="bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+                <span class="text-[10px] font-bold text-zinc-400 block uppercase">TMB Katch</span>
+                <span id="resTmb" class="text-2xl font-black text-white">2714.73</span>
+                <span class="text-[10px] text-zinc-500 block">kcal/dia</span>
+              </div>
+              <div class="bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+                <span class="text-[10px] font-bold text-zinc-400 block uppercase">GET (FA <span id="labelEvalFA" class="text-red-400 font-black">1.55</span>)</span>
+                <span id="resGet" class="text-2xl font-black text-red-400">4207.83</span>
+                <span class="text-[10px] text-zinc-500 block">kcal/dia</span>
+              </div>
+              <div class="bg-red-950/60 border border-red-800/80 p-4 rounded-2xl shadow-lg shadow-red-950/40">
+                <span class="text-[10px] font-bold text-red-300 block uppercase">Alvo Calórico</span>
+                <span id="resCaloricTarget" class="text-2xl font-black text-red-400">3739</span>
+                <span class="text-[10px] text-red-300 block">kcal/dia</span>
+              </div>
+            </div>
+
+            <!-- Multi-Method TMB Comparison Strip -->
+            <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800/80 grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
+              <div class="p-1.5"><span class="text-[10px] text-zinc-400 block">Katch-McArdle (MLG)</span><strong id="tmbKatchVal" class="text-white font-mono font-bold text-xs">2383 kcal</strong></div>
+              <div class="p-1.5"><span class="text-[10px] text-zinc-400 block">Cunningham (Atletas)</span><strong id="tmbCunninghamVal" class="text-amber-400 font-mono font-bold text-xs">2550 kcal</strong></div>
+              <div class="p-1.5"><span class="text-[10px] text-zinc-400 block">Mifflin-St Jeor</span><strong id="tmbMifflinVal" class="text-zinc-300 font-mono font-bold text-xs">2190 kcal</strong></div>
+              <div class="p-1.5"><span class="text-[10px] text-zinc-400 block">Harris-Benedict Rev.</span><strong id="tmbHarrisVal" class="text-zinc-300 font-mono font-bold text-xs">2245 kcal</strong></div>
+            </div>
+          </div>
+          
+          <!-- Projeção Preditiva de Metas & Tempo de Tratamento (Aba 17) -->
+          <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="target" class="w-4 h-4 text-red-500"></i>
+                <h2 class="font-bold text-sm text-red-400 uppercase tracking-wider">Projeção Preditiva de Metas (Déficit 7700 kcal/kg)</h2>
+              </div>
+              <span id="projStatusBadge" class="bg-red-950/80 text-red-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-red-800/80">
+                Excelente / Sustentável
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+              <div class="bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 block font-bold">Peso Alvo Estimado</span>
+                <span id="projTargetWeight" class="text-lg font-black text-white mt-1 block">103.7 kg</span>
+                <span id="projWeightDelta" class="text-[10px] text-red-400 font-bold block mt-0.5">-12.3 kg</span>
+              </div>
+
+              <div class="bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 block font-bold">Gordura a Eliminar</span>
+                <span id="projFatToLose" class="text-lg font-black text-amber-400 mt-1 block">12.3 kg</span>
+                <span class="text-[10px] text-zinc-500 block mt-0.5">Massa Adiposa</span>
+              </div>
+
+              <div class="bg-zinc-950 p-4 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 block font-bold">Déficit Diário (GET)</span>
+                <span id="projDailyDeficit" class="text-lg font-black text-red-400 mt-1 block">-468 kcal</span>
+                <span id="projWeeklyRate" class="text-[10px] text-zinc-300 font-bold block mt-0.5">~0.42 kg/sem</span>
+              </div>
+
+              <div class="bg-red-950/80 border border-red-800/80 p-4 rounded-2xl shadow-sm">
+                <span class="text-[11px] text-red-300 block font-bold">Tempo Estimado</span>
+                <span id="projTimeEstimate" class="text-lg font-black text-red-400 mt-1 block">29 semanas</span>
+                <span id="projMonthsEstimate" class="text-[10px] text-red-300 font-bold block mt-0.5">~6.7 meses</span>
+              </div>
+            </div>
+
+            <div class="p-3.5 bg-zinc-950 rounded-2xl border border-zinc-800 text-[11px] text-zinc-400 flex items-start gap-2">
+              <i data-lucide="info" class="w-4 h-4 text-red-500 shrink-0 mt-0.5"></i>
+              <span id="projStatusText">Cálculo preditivo baseado na manutenção de 100% da massa livre de gordura (MLG) e balanço energético programado.</span>
+            </div>
+          </div>
+
+          <!-- Composição Corporal (Siri JP7) -->
+          <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+            <h2 class="font-bold text-white text-base border-b border-zinc-800 pb-3 flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-4 h-4 text-red-500"></i> Resultados da Composição Corporal (Siri JP7)
+            </h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+              <div class="p-4 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-xs text-zinc-400 block font-bold">Percentual Gordura</span>
+                <span id="resBodyFat" class="text-xl font-black text-amber-400 mt-1 block">6.42%</span>
+                <span class="text-[10px] text-zinc-500 font-bold block mt-0.5">Siri (JP7)</span>
+              </div>
+              <div class="p-4 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-xs text-zinc-400 block font-bold">Massa Magra</span>
+                <span id="resLeanMass" class="text-xl font-black text-white mt-1 block">108.55 kg</span>
+                <span class="text-[10px] text-red-400 font-bold block mt-0.5">Massa Livre de Gordura</span>
+              </div>
+              <div class="p-4 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-xs text-zinc-400 block font-bold">Massa Gorda</span>
+                <span id="resFatMass" class="text-xl font-black text-zinc-300 mt-1 block">7.45 kg</span>
+                <span class="text-[10px] text-zinc-500 font-bold block mt-0.5">Tecido Adiposo</span>
+              </div>
+              <div class="p-4 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-xs text-zinc-400 block font-bold">IMC</span>
+                <span id="resImc" class="text-xl font-black text-white mt-1 block">30.19</span>
+                <span id="resImcClass" class="text-[10px] text-amber-400 font-bold block mt-0.5 truncate">Obesidade Grau I</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Índices Antropométricos Avançados & Risco Cardiometabólico Expandido -->
+          <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+              <h2 class="font-bold text-white text-base flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-red-500"></i> Índices Antropométricos & Risco Cardiometabólico
+              </h2>
+              <span class="text-[11px] text-zinc-400 font-bold">Classificação Clínica OMS / Lee / Valdez</span>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
+              <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 font-bold block">RCQ</span>
+                <span id="resRcq" class="text-lg font-black text-white mt-0.5 block">0.90</span>
+                <span id="resRcqClass" class="text-[9px] text-red-400 font-bold block mt-0.5">Adequado</span>
+              </div>
+              <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 font-bold block">RCEst</span>
+                <span id="resRcEst" class="text-lg font-black text-white mt-0.5 block">0.46</span>
+                <span id="resRcEstClass" class="text-[9px] text-red-400 font-bold block mt-0.5">Adequado</span>
+              </div>
+              <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 font-bold block">Conicidade</span>
+                <span id="resConicity" class="text-lg font-black text-amber-400 mt-0.5 block">1.18</span>
+                <span id="resConicityClass" class="text-[9px] text-zinc-400 font-bold block mt-0.5 truncate">Normal</span>
+              </div>
+              <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 font-bold block">FFMI (MLG)</span>
+                <span id="resFfmi" class="text-lg font-black text-white mt-0.5 block">28.25</span>
+                <span id="resFfmiClass" class="text-[9px] text-red-400 font-bold block mt-0.5">Elevado</span>
+              </div>
+              <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 font-bold block">AMBc (Braço)</span>
+                <span id="resAmbc" class="text-lg font-black text-white mt-0.5 block">45.2 cm²</span>
+                <span id="resAmbcClass" class="text-[9px] text-emerald-400 font-bold block mt-0.5">Adequada</span>
+              </div>
+              <div class="p-3 bg-zinc-950 rounded-2xl border border-zinc-800">
+                <span class="text-[11px] text-zinc-400 font-bold block">MME (Lee)</span>
+                <span id="resMme" class="text-lg font-black text-white mt-0.5 block">42.5 kg</span>
+                <span id="resMmePercent" class="text-[9px] text-zinc-400 font-bold block mt-0.5">36.6% Peso</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cards de Diagnóstico Antropométrico & Legendas de Atenção -->
+          <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+              <h2 class="font-bold text-white text-base flex items-center gap-2">
+                <i data-lucide="activity-square" class="w-4 h-4 text-red-500"></i> Diagnóstico Antropométrico & Legendas de Atenção
+              </h2>
+              <span class="text-xs text-zinc-400">Diretrizes automáticas de conduta corporal</span>
+            </div>
+            <div id="anthropometricAlertsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Renderizado dinamicamente pelo getAnthropometricClinicalAlerts -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. PRESCRIPTION TAB -->
+    <section id="tab-prescription" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <div class="bg-zinc-900/90 text-white p-6 rounded-3xl border border-zinc-800 shadow-card-dark flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5 w-fit">
+            <i data-lucide="utensils-crossed" class="w-3.5 h-3.5"></i> Módulo 05: Prescrição & Planejamento Dietético
+          </span>
+          <h1 class="text-2xl font-black text-white mt-1">Prescrição Nutricional & Macros</h1>
+          <p class="text-xs text-zinc-400">Busca em tempo real na base TACO/TBCA e cálculo ao vivo do plano alimentar com fracionamento.</p>
+        </div>
+
+        <div class="flex gap-2 shrink-0">
+          <button
+            onclick="exportPrescriptionAndEvaluationPDF()"
+            class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-black px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/50 flex items-center gap-2 transition-all cursor-pointer"
+          >
+            <i data-lucide="printer" class="w-4 h-4"></i> Exportar Relatório PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Totals Bar -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl space-y-4">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
+          <!-- Energia Total -->
+          <div class="bg-zinc-900/90 p-3.5 rounded-2xl border border-zinc-800 shadow-inner flex flex-col justify-between">
+            <span class="text-xs text-zinc-400 block font-bold uppercase tracking-wider">Energia Total</span>
+            <div class="my-1">
+              <span id="prescribedKcal" class="text-2xl font-black text-red-400">0</span>
+              <span class="text-xs text-zinc-400 font-mono"> kcal</span>
+            </div>
+            <div class="space-y-0.5 border-t border-zinc-800/80 pt-1.5 mt-1">
+              <span id="prescribedKcalTarget" class="text-[11px] text-zinc-300 block font-mono font-bold">Alvo: 0 kcal</span>
+              <span id="prescribedGetTarget" class="text-[10px] text-zinc-500 block font-mono">GET: 0 kcal</span>
+            </div>
+          </div>
+
+          <!-- Proteína -->
+          <div class="bg-zinc-900/90 p-3.5 rounded-2xl border border-zinc-800 shadow-inner flex flex-col justify-between">
+            <span class="text-xs text-zinc-400 block font-bold uppercase tracking-wider">Proteína</span>
+            <div class="my-1">
+              <span id="prescribedProtein" class="text-2xl font-black text-white">0g</span>
+              <span id="prescribedProtPerKg" class="text-xs text-red-400 font-bold block font-mono mt-0.5">0.00 g/kg</span>
+            </div>
+            <div class="border-t border-zinc-800/80 pt-1.5 mt-1">
+              <span id="prescribedProtTarget" class="text-[11px] text-zinc-300 block font-mono font-bold">Meta: 0g (2.0 g/kg)</span>
+            </div>
+          </div>
+
+          <!-- Carboidrato -->
+          <div class="bg-zinc-900/90 p-3.5 rounded-2xl border border-zinc-800 shadow-inner flex flex-col justify-between">
+            <span class="text-xs text-zinc-400 block font-bold uppercase tracking-wider">Carboidrato</span>
+            <div class="my-1">
+              <span id="prescribedCarb" class="text-2xl font-black text-white">0g</span>
+              <span id="prescribedCarbPerKg" class="text-xs text-blue-400 font-bold block font-mono mt-0.5">0.00 g/kg</span>
+            </div>
+            <div class="border-t border-zinc-800/80 pt-1.5 mt-1">
+              <span id="prescribedCarbTarget" class="text-[11px] text-zinc-300 block font-mono font-bold">Meta: 0g (0.0 g/kg)</span>
+            </div>
+          </div>
+
+          <!-- Lipídios -->
+          <div class="bg-zinc-900/90 p-3.5 rounded-2xl border border-zinc-800 shadow-inner flex flex-col justify-between">
+            <span class="text-xs text-zinc-400 block font-bold uppercase tracking-wider">Lipídios</span>
+            <div class="my-1">
+              <span id="prescribedLipid" class="text-2xl font-black text-white">0g</span>
+              <span id="prescribedLipPerKg" class="text-xs text-amber-400 font-bold block font-mono mt-0.5">0.00 g/kg</span>
+            </div>
+            <div class="border-t border-zinc-800/80 pt-1.5 mt-1">
+              <span id="prescribedLipTarget" class="text-[11px] text-zinc-300 block font-mono font-bold">Meta: 0g (0.8 g/kg)</span>
+            </div>
+          </div>
+
+          <!-- Fibra Alimentar -->
+          <div class="bg-zinc-900/90 p-3.5 rounded-2xl border border-zinc-800 shadow-inner col-span-2 md:col-span-1 flex flex-col justify-between">
+            <span class="text-xs text-zinc-400 block font-bold uppercase tracking-wider">Fibra Alimentar</span>
+            <div class="my-1">
+              <span id="prescribedFiber" class="text-2xl font-black text-zinc-200">0g</span>
+              <span id="prescribedFiberStatus" class="text-[11px] text-zinc-400 block font-mono mt-0.5">Calculando</span>
+            </div>
+            <div class="border-t border-zinc-800/80 pt-1.5 mt-1">
+              <span id="prescribedFiberTarget" class="text-[11px] text-zinc-300 block font-mono font-bold">Meta: ≥ 25g/dia</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel Integrado de Lembretes & Condutas Clínicas (Exames Laboratoriais) -->
+      <div id="prescriptionClinicalAlertsCard" class="bg-zinc-950 text-white rounded-3xl p-5 border border-zinc-800 shadow-xl space-y-3 text-xs">
+        <div class="flex justify-between items-center cursor-pointer" onclick="togglePrescriptionClinicalAlerts()">
+          <div class="flex items-center gap-2.5">
+            <span class="p-2 bg-red-600/20 text-red-400 rounded-xl border border-red-600/30">
+              <i data-lucide="flask-conical" class="w-4 h-4 text-red-500"></i>
+            </span>
+            <div>
+              <h3 class="font-black text-sm text-white flex items-center gap-2">
+                Lembretes & Condutas Clínicas dos Exames
+                <span id="prescriptionAlertsBadge" class="bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
+                  Calculando...
+                </span>
+              </h3>
+              <p class="text-[11px] text-zinc-400">Diretrizes automáticas baseadas nos biomarcadores laboratoriais do paciente</p>
+            </div>
+          </div>
+          <button type="button" class="text-zinc-400 hover:text-white font-bold text-xs flex items-center gap-1">
+            <span id="prescriptionAlertsToggleText">Recolher</span>
+            <i id="prescriptionAlertsToggleIcon" data-lucide="chevron-up" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div id="prescriptionClinicalAlertsList" class="space-y-2 pt-2 border-t border-zinc-800">
+          <!-- Injetado dinamicamente pelo app.js -->
+        </div>
+      </div>
+
+      <!-- Add Item Builder -->
+      <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4 text-xs">
+        <div class="flex items-center justify-between">
+          <h2 class="font-black text-white text-sm flex items-center gap-2">
+            <i data-lucide="utensils" class="w-4 h-4 text-red-500"></i> Adicionar Alimento à Dieta
+          </h2>
+          <span class="text-zinc-400 text-[11px]">Busca em tempo real + Cálculo automático por Unidade e Gramas</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <!-- Refeição -->
+          <div class="md:col-span-3">
+            <label class="block font-bold text-zinc-300 mb-1">Refeição</label>
+            <select id="prescriptionMealSelect" class="w-full p-2.5 border border-zinc-700 rounded-xl font-bold bg-zinc-950 text-white focus:ring-2 focus:ring-red-600 outline-none">
+              <option value="Café da manhã">Café da manhã</option>
+              <option value="Lanche manhã">Lanche manhã</option>
+              <option value="Almoço">Almoço</option>
+              <option value="Pré-treino">Pré-treino</option>
+              <option value="Pós-treino">Pós-treino</option>
+              <option value="Jantar">Jantar</option>
+              <option value="Ceia">Ceia</option>
+            </select>
+          </div>
+
+          <!-- Buscar Alimento -->
+          <div class="md:col-span-4 relative">
+            <label class="block font-bold text-zinc-300 mb-1">Buscar Alimento (TACO/TBCA/Rótulo)</label>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-3"></i>
+              <input
+                id="prescriptionSearchInput"
+                type="text"
+                placeholder="Ex: Ovo, Frango, Banana, Arroz..."
+                oninput="handleFoodSearchAutocomplete(this.value)"
+                class="w-full pl-9 pr-3 py-2.5 border border-zinc-700 bg-zinc-950 text-white rounded-xl font-bold focus:ring-2 focus:ring-red-600 focus:outline-none"
+              />
+            </div>
+            <div id="foodSearchDropdown" class="absolute left-0 right-0 top-full mt-1 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl max-h-56 overflow-y-auto z-30 hidden"></div>
+          </div>
+
+          <!-- Quantidade e Unidade -->
+          <div class="md:col-span-3">
+            <label class="block font-bold text-zinc-300 mb-1">Quantidade & Unidade</label>
+            <div class="flex gap-1.5">
+              <input
+                id="prescriptionQtyInput"
+                type="number"
+                step="0.1"
+                min="0.1"
+                value="2"
+                oninput="updatePrescriptionLivePreview()"
+                class="w-20 p-2.5 border border-zinc-700 rounded-xl font-black text-center text-white bg-zinc-950 focus:ring-2 focus:ring-red-600 outline-none"
+              />
+              <select
+                id="prescriptionUnitSelect"
+                onchange="updatePrescriptionLivePreview()"
+                class="flex-1 p-2.5 border border-zinc-700 rounded-xl font-bold text-zinc-200 bg-zinc-950 focus:ring-2 focus:ring-red-600 outline-none"
+              >
+                <option value="unid">Unid (Unidades)</option>
+                <option value="g">g / ml (Gramas)</option>
+                <option value="fatia">Fatia(s)</option>
+                <option value="col_sopa">Col. de Sopa</option>
+                <option value="col_sobremesa">Col. Sobremesa</option>
+                <option value="col_cha">Col. de Chá</option>
+                <option value="concha">Concha(s)</option>
+                <option value="scoop">Scoop (Dosador)</option>
+                <option value="copo">Copo (200ml)</option>
+                <option value="xicara">Xícara</option>
+                <option value="file">Filé / Bife</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Botão Adicionar -->
+          <div class="md:col-span-2">
+            <button
+              onclick="handleAddPrescriptionItem()"
+              class="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-black py-2.5 px-4 rounded-xl shadow-lg shadow-red-950/40 flex items-center justify-center gap-1.5 transition-all"
+            >
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Inserir
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Conversion Calculation Card -->
+        <div id="prescriptionLivePreviewBox" class="p-3 bg-zinc-950 border border-zinc-800 rounded-2xl flex flex-wrap items-center justify-between text-xs text-zinc-300 font-bold">
+          <div class="flex items-center gap-2">
+            <span class="p-1 bg-red-600/20 text-red-400 border border-red-600/40 rounded-md text-[10px]">CÁLCULO ATIVO</span>
+            <span id="prescriptionLivePreviewText">Selecione um alimento para visualizar o cálculo de unidades e macros.</span>
+          </div>
+          <div id="prescriptionLivePreviewMacros" class="font-mono text-[11px] text-red-400 font-bold"></div>
+        </div>
+      </div>
+
+      <div id="prescriptionMealContainer"></div>
+    </section>
+
+    <!-- 4. EVOLUTION TAB (ABA 07 - COM GRÁFICOS CHART.JS) -->
+    <section id="tab-evolution" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <!-- Header Banner -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5">
+              <i data-lucide="line-chart" class="w-3.5 h-3.5 text-red-500"></i> Módulo 07: Evolução Temporal & Tendências
+            </span>
+            <span class="text-xs text-zinc-400 font-bold">Gráficos Interativos</span>
+          </div>
+          <h1 class="text-2xl font-black text-white mt-1">Evolução Antropométrica Temporal</h1>
+          <p class="text-xs text-zinc-400">Acompanhamento longitudinal de peso, composição corporal e circunferências.</p>
+        </div>
+
+        <button onclick="openNewAssessmentModal()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/40 flex items-center gap-2 transition-all shrink-0">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> + Nova Reavaliação
+        </button>
+      </div>
+
+      <!-- Summary Stat Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark">
+          <span class="text-xs text-zinc-400 font-bold block uppercase tracking-wider">Variação de Peso</span>
+          <p id="evoWeightChange" class="text-2xl font-black text-white mt-1">-4,61 kg</p>
+          <span class="text-[11px] text-red-400 font-semibold block mt-0.5">↓ 3.8% do peso inicial</span>
+        </div>
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark">
+          <span class="text-xs text-zinc-400 font-bold block uppercase tracking-wider">Ganho de Massa Magra</span>
+          <p id="evoLeanGain" class="text-2xl font-black text-red-400 mt-1">+2,05 kg</p>
+          <span class="text-[11px] text-zinc-300 font-semibold block mt-0.5">↑ Densidade muscular elevada</span>
+        </div>
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark">
+          <span class="text-xs text-zinc-400 font-bold block uppercase tracking-wider">Redução de % Gordura</span>
+          <p id="evoFatReduction" class="text-2xl font-black text-amber-400 mt-1">-4,65 %</p>
+          <span class="text-[11px] text-amber-400 font-semibold block mt-0.5">27.45% → 22.80%</span>
+        </div>
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark">
+          <span class="text-xs text-zinc-400 font-bold block uppercase tracking-wider">Redução de Cintura</span>
+          <p id="evoWaistReduction" class="text-2xl font-black text-white mt-1">-6,0 cm</p>
+          <span class="text-[11px] text-zinc-300 font-semibold block mt-0.5">102cm → 96cm</span>
+        </div>
+      </div>
+
+      <!-- 3 Interactive Line Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Gráfico 1: Peso vs Peso Alvo -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3">
+          <div class="flex justify-between items-center">
+            <h2 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="scale" class="w-4 h-4 text-red-500"></i> Histórico de Peso vs Meta Alvo (kg)
+            </h2>
+            <span class="text-[11px] font-mono font-bold text-zinc-400">Meta: 103.7 kg</span>
+          </div>
+          <div class="h-64 relative">
+            <canvas id="chartWeightHistory"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico 2: % de Gordura -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3">
+          <div class="flex justify-between items-center">
+            <h2 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="percent" class="w-4 h-4 text-red-500"></i> Evolução do % de Gordura Corporal
+            </h2>
+            <span class="text-[11px] font-mono font-bold text-zinc-400">Meta: 10.0%</span>
+          </div>
+          <div class="h-64 relative">
+            <canvas id="chartBodyFatHistory"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico 3: Massa Magra vs Massa Gorda -->
+        <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-3 lg:col-span-2">
+          <div class="flex justify-between items-center">
+            <h2 class="font-black text-white text-sm flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4 text-red-500"></i> Distribuição: Massa Magra vs Massa Gorda (kg)
+            </h2>
+            <span class="text-[11px] font-mono font-bold text-zinc-400">Composição Corporal</span>
+          </div>
+          <div class="h-64 relative">
+            <canvas id="chartBodyCompHistory"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabela Histórica de Reavaliações -->
+      <div class="bg-zinc-900/90 rounded-3xl border border-zinc-800 shadow-card-dark overflow-hidden">
+        <div class="p-5 border-b border-zinc-800 flex justify-between items-center">
+          <h2 class="font-black text-white text-sm flex items-center gap-2">
+            <i data-lucide="table" class="w-4 h-4 text-red-500"></i> Histórico de Registros & Medições
+          </h2>
+          <span class="text-zinc-400 text-[11px]">Dados gravados no Dexie.js</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-zinc-950 text-zinc-400 font-bold border-b border-zinc-800">
+              <tr>
+                <th class="p-3.5 pl-5">Data</th>
+                <th class="p-3.5">Peso (kg)</th>
+                <th class="p-3.5">Massa Magra (kg)</th>
+                <th class="p-3.5">Massa Gorda (kg)</th>
+                <th class="p-3.5">% Gordura</th>
+                <th class="p-3.5">Cintura (cm)</th>
+                <th class="p-3.5 text-right pr-5">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="evaluationsTableBody" class="divide-y divide-zinc-800 font-medium text-zinc-200">
+              <!-- Rendered dynamically by app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.1 ADHERENCE & COMPLIANCE TAB (ABA 06) -->
+    <section id="tab-adherence" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <!-- Header Banner -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5">
+              <i data-lucide="check-check" class="w-3.5 h-3.5 text-red-500"></i> Módulo 06: Compliance & Feed de Refeições
+            </span>
+            <span id="adherencePatientTag" class="text-xs text-zinc-400 font-bold">Paulo Vitor</span>
+          </div>
+          <h1 class="text-2xl font-black text-white mt-1">Controle de Adesão & Diário do Paciente</h1>
+          <p class="text-xs text-zinc-400">Acompanhamento diário de refeições seguidas, desvios/substituições e metas de hidratação.</p>
+        </div>
+
+        <div class="flex gap-2">
+          <button onclick="openAdherenceCheckInModal()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/40 flex items-center gap-2 transition-all">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> + Registrar Check-in Diário
+          </button>
+        </div>
+      </div>
+
+      <!-- Top KPI Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 1. Taxa de Adesão Semanal -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Taxa de Adesão Semanal</span>
+            <span id="adherenceKpiBadge" class="bg-red-950/80 text-red-400 border border-red-800/80 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+              Excelente Adesão
+            </span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="adherenceKpiPercent" class="text-3xl font-black text-white">86.7%</span>
+            <span class="text-xs text-zinc-400">das refeições seguidas</span>
+          </div>
+          <p id="adherenceKpiMealsCount" class="text-[11px] text-zinc-400 font-medium">13 de 15 refeições dentro do plano</p>
+        </div>
+
+        <!-- 2. Refeição com Maior Taxa de Erro -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Refeição Crítica (Maior Erro)</span>
+            <span class="bg-amber-950/80 text-amber-300 border border-amber-800/80 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+              <i data-lucide="alert-triangle" class="w-3 h-3"></i> Atenção
+            </span>
+          </div>
+          <p id="adherenceKpiProblemMeal" class="text-lg font-black text-white truncate">Lanche tarde (1 furo, 1 troca)</p>
+          <p id="adherenceKpiErrorsDetail" class="text-[11px] text-zinc-400 font-medium">Principal gargalo na rotina vespertina</p>
+        </div>
+
+        <!-- 3. Dias de Hidratação Batida -->
+        <div class="bg-zinc-900/90 p-5 rounded-3xl border border-zinc-800 shadow-card-dark space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Metas de Hidratação Batidas</span>
+            <span class="bg-blue-950/80 text-blue-300 border border-blue-800/80 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+              Consumo Hídrico
+            </span>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="adherenceKpiHydration" class="text-3xl font-black text-white">2 de 3 dias</span>
+            <span class="text-xs text-zinc-400">(67%)</span>
+          </div>
+          <p id="adherenceKpiHydrationDetail" class="text-[11px] text-zinc-400 font-medium">Meta diária prescrita: 4.0 Litros/dia</p>
+        </div>
+      </div>
+
+      <!-- Feed / Timeline Diário de Adesão -->
+      <div class="bg-zinc-900/90 p-6 rounded-3xl border border-zinc-800 shadow-card-dark space-y-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 border-b border-zinc-800 pb-3">
+          <div>
+            <h2 class="font-black text-white text-base flex items-center gap-2">
+              <i data-lucide="calendar" class="w-5 h-5 text-red-500"></i> Feed Cronológico de Adesão & Justificativas
+            </h2>
+            <p class="text-xs text-zinc-400">Histórico detalhado por refeição com observações e justificativas relatadas pelo paciente.</p>
+          </div>
+
+          <!-- Legenda Visual -->
+          <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+            <span class="bg-zinc-950 text-emerald-400 border border-emerald-900/80 px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i> Seguiu 100%
+            </span>
+            <span class="bg-zinc-950 text-amber-400 border border-amber-900/80 px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-400"></i> Modificou / Substituiu
+            </span>
+            <span class="bg-zinc-950 text-rose-400 border border-rose-900/80 px-2.5 py-1 rounded-xl flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="x-circle" class="w-3.5 h-3.5 text-rose-400"></i> Não realizou / Furou
+            </span>
+          </div>
+        </div>
+
+        <div id="adherenceTimelineFeed" class="space-y-6">
+          <!-- Renderizado dinamicamente pelo app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. FOODS CATALOG TAB -->
+    <section id="tab-foods" class="max-w-7xl mx-auto space-y-6 w-full hidden">
+      <!-- Header Banner -->
+      <div class="bg-zinc-950 text-white p-6 rounded-3xl border border-zinc-800 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="bg-red-500/20 text-red-400 text-xs font-bold px-2.5 py-1 rounded-full border border-red-500/30 flex items-center gap-1.5">
+              <i data-lucide="database" class="w-3.5 h-3.5 text-red-500"></i> Catálogo Nutricional Integrado
+            </span>
+            <span id="foodsTotalBadge" class="bg-zinc-900 text-zinc-300 text-xs font-mono px-2.5 py-1 rounded-full border border-zinc-700">
+              0 alimentos
+            </span>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-black mt-2 text-white">Base de Alimentos (TACO, TBCA & Rótulos)</h1>
+          <p class="text-zinc-400 text-xs mt-1">
+            Tabela padronizada na referência de <strong>100g / 100ml</strong> persistida localmente no Dexie.js (IndexedDB).
+          </p>
+        </div>
+
+        <div class="flex gap-2 shrink-0">
+          <button onclick="reseedFoods()" title="Restaurar tabela padrão TACO/TBCA" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold px-4 py-3 rounded-2xl text-xs border border-zinc-700 flex items-center gap-1.5 transition-all">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Restaurar TACO/TBCA
+          </button>
+          <button onclick="openNewFoodModal()" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-3 rounded-2xl text-xs shadow-lg shadow-red-950/40 flex items-center gap-2 transition-all">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> + Cadastrar Novo Rótulo / Alimento
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Stats Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-zinc-900/90 p-4 rounded-2xl border border-zinc-800 shadow-card-dark flex items-center gap-3">
+          <div class="p-3 bg-blue-950/50 text-blue-400 border border-blue-800/50 rounded-xl"><i data-lucide="book-open" class="w-5 h-5"></i></div>
+          <div>
+            <span class="text-[11px] font-bold text-zinc-400 uppercase">Tabela TACO</span>
+            <p id="statTacoCount" class="text-xl font-black text-white">0</p>
+          </div>
+        </div>
+        <div class="bg-zinc-900/90 p-4 rounded-2xl border border-zinc-800 shadow-card-dark flex items-center gap-3">
+          <div class="p-3 bg-purple-950/50 text-purple-400 border border-purple-800/50 rounded-xl"><i data-lucide="flask-conical" class="w-5 h-5"></i></div>
+          <div>
+            <span class="text-[11px] font-bold text-zinc-400 uppercase">Tabela TBCA</span>
+            <p id="statTbcaCount" class="text-xl font-black text-white">0</p>
+          </div>
+        </div>
+        <div class="bg-zinc-900/90 p-4 rounded-2xl border border-zinc-800 shadow-card-dark flex items-center gap-3">
+          <div class="p-3 bg-amber-950/50 text-amber-400 border border-amber-800/50 rounded-xl"><i data-lucide="tag" class="w-5 h-5"></i></div>
+          <div>
+            <span class="text-[11px] font-bold text-zinc-400 uppercase">Rótulos Comerciais</span>
+            <p id="statRotulosCount" class="text-xl font-black text-white">0</p>
+          </div>
+        </div>
+        <div class="bg-zinc-900/90 p-4 rounded-2xl border border-zinc-800 shadow-card-dark flex items-center gap-3">
+          <div class="p-3 bg-red-950/50 text-red-400 border border-red-800/50 rounded-xl"><i data-lucide="sparkles" class="w-5 h-5"></i></div>
+          <div>
+            <span class="text-[11px] font-bold text-zinc-400 uppercase">Personalizados</span>
+            <p id="statCustomCount" class="text-xl font-black text-white">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters & Live Search Panel -->
+      <div class="bg-zinc-900/90 p-5 rounded-2xl border border-zinc-800 shadow-card-dark space-y-4">
+        <div class="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+          <!-- Search Bar -->
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-3.5"></i>
+            <input
+              id="foodSearchInput"
+              type="text"
+              placeholder="Buscar por nome, marca ou categoria (ex: Frango, Whey, Arroz)..."
+              oninput="onFoodSearchInput()"
+              class="w-full pl-10 pr-4 py-2.5 bg-zinc-950 border border-zinc-700 rounded-xl text-xs font-medium text-white focus:ring-2 focus:ring-red-600 focus:outline-none"
+            />
+          </div>
+
+          <!-- Category Select Filter -->
+          <div class="w-full md:w-64">
+            <select
+              id="foodCategoryFilter"
+              onchange="onFoodCategoryChange()"
+              class="w-full p-2.5 bg-zinc-950 border border-zinc-700 rounded-xl text-xs font-bold text-zinc-200 focus:ring-2 focus:ring-red-600 focus:outline-none"
+            >
+              <option value="Todas">Todas as Categorias</option>
+              <option value="Carnes e Aves">Carnes e Aves</option>
+              <option value="Cereais e Leguminosas">Cereais e Leguminosas</option>
+              <option value="Frutas">Frutas</option>
+              <option value="Laticínios">Laticínios</option>
+              <option value="Oleaginosas e Pastas">Oleaginosas e Pastas</option>
+              <option value="Ovos">Ovos</option>
+              <option value="Pães">Pães</option>
+              <option value="Peixes e Frutos do Mar">Peixes e Frutos do Mar</option>
+              <option value="Suplementos">Suplementos</option>
+              <option value="Tubérculos e Raízes">Tubérculos e Raízes</option>
+              <option value="Verduras e Legumes">Verduras e Legumes</option>
+              <option value="Óleos e Gorduras">Óleos e Gorduras</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Source Filter Buttons / Pills -->
+        <div class="flex flex-wrap gap-2 pt-1 border-t border-zinc-800">
+          <span class="text-xs font-bold text-zinc-400 self-center mr-1">Filtrar Fonte:</span>
+          <button id="filter-src-all" onclick="setFoodSourceFilter('all')" class="food-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-red-600 text-white shadow-sm transition-all">
+            Todos
+          </button>
+          <button id="filter-src-taco" onclick="setFoodSourceFilter('TACO')" class="food-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white transition-all">
+            TACO
+          </button>
+          <button id="filter-src-tbca" onclick="setFoodSourceFilter('TBCA')" class="food-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white transition-all">
+            TBCA
+          </button>
+          <button id="filter-src-rotulos" onclick="setFoodSourceFilter('Rótulo Comercial')" class="food-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white transition-all">
+            Rótulos Comerciais
+          </button>
+          <button id="filter-src-meus" onclick="setFoodSourceFilter('Meus Alimentos')" class="food-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white transition-all">
+            Meus Alimentos
+          </button>
+        </div>
+      </div>
+
+      <!-- Foods Table Container -->
+      <div class="bg-zinc-900/90 rounded-3xl border border-zinc-800 shadow-card-dark overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-zinc-950 text-zinc-400 uppercase text-[11px] tracking-wider border-b border-zinc-800">
+              <tr>
+                <th class="py-3.5 px-4">Alimento / Produto</th>
+                <th class="py-3.5 px-3">Categoria</th>
+                <th class="py-3.5 px-3">Fonte / Origem</th>
+                <th class="py-3.5 px-3 text-right">Porção Ref.</th>
+                <th class="py-3.5 px-3 text-right text-red-400 font-bold">Kcal</th>
+                <th class="py-3.5 px-3 text-right">Proteína</th>
+                <th class="py-3.5 px-3 text-right">Carboidrato</th>
+                <th class="py-3.5 px-3 text-right">Lipídios</th>
+                <th class="py-3.5 px-3 text-right">Fibras</th>
+                <th class="py-3.5 px-3 text-right">Sódio</th>
+                <th class="py-3.5 px-4 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="foodsTableBody" class="divide-y divide-zinc-800 font-medium text-zinc-200"></tbody>
+          </table>
+        </div>
+
+        <div id="foodsEmptyState" class="hidden p-12 text-center text-zinc-500 space-y-2">
+          <i data-lucide="search-x" class="w-8 h-8 mx-auto text-zinc-600"></i>
+          <p class="font-bold text-zinc-300 text-sm">Nenhum alimento encontrado</p>
+          <p class="text-xs text-zinc-500">Tente outros termos de busca ou cadastre um novo alimento/rótulo.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PATIENT APP TAB -->
+    <section id="tab-patientApp" class="max-w-md mx-auto space-y-4 w-full hidden">
+      <div class="bg-zinc-950 text-white rounded-3xl p-5 border border-zinc-800 shadow-2xl space-y-4">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-red-400">NutriAx Paciente Mobile</span>
+          <button onclick="openPatientLoginModal()" class="text-[10px] font-bold bg-zinc-900 text-red-400 px-2.5 py-1 rounded-lg border border-zinc-700">
+            🔑 Login / Sincronizar
+          </button>
+        </div>
+
+        <div>
+          <h2 class="text-xl font-black text-white">Olá, Paulo Vitor! 👋</h2>
+          <p class="text-xs text-zinc-400">Prescrição do dia: 3739 kcal • 186g Proteína</p>
+        </div>
+
+        <div class="flex gap-2">
+          <button onclick="loadPatientFromCloud(activePatientId, true)" class="flex-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-bold py-2 rounded-xl border border-zinc-700 flex items-center justify-center gap-1.5">
+            <i data-lucide="cloud-download" class="w-4 h-4"></i> Carregar Dieta
+          </button>
+          <button onclick="savePatientToCloud(activePatientId)" class="flex-1 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-bold py-2 rounded-xl shadow-lg shadow-red-950/40 flex items-center justify-center gap-1.5">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i> Enviar Log do Dia
+          </button>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div class="p-3 bg-slate-800 rounded-xl flex justify-between items-center">
+            <div>
+              <span class="font-bold text-white block">07:00 • Café da manhã</span>
+              <span class="text-slate-400 text-[11px]">100ml Café + 30g Leite em Pó</span>
+            </div>
+            <button onclick="togglePatientMeal('1')" class="text-emerald-400 font-bold">Consumiu ✓</button>
+          </div>
+
+          <div class="p-3 bg-slate-800 rounded-xl flex justify-between items-center">
+            <div>
+              <span class="font-bold text-white block">12:30 • Almoço</span>
+              <span class="text-slate-400 text-[11px]">200g Frango + 200g Arroz + 80g Feijão</span>
+            </div>
+            <button onclick="openSwapModal('Almoço')" class="text-amber-400 font-bold text-[10px] bg-slate-700 px-2 py-1 rounded">Trocar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. BACKUP TAB -->
+    <section id="tab-backup" class="max-w-xl mx-auto space-y-6 w-full hidden">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
+          <i data-lucide="cloud-upload" class="w-6 h-6 text-emerald-600"></i> Banco Cloud por Paciente (Google Drive)
+        </h1>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Cada paciente possui seu arquivo individualizado no Google Drive (ex: <code class="bg-slate-100 px-1 py-0.5 rounded">NutriAx_Paciente_paulo-vitor.json</code>).
+        </p>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">URL do Web App do Google Apps Script (GOOGLE_SCRIPT_URL)</label>
+            <input
+              id="googleScriptUrlInput"
+              type="text"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              value="https://script.google.com/macros/s/AKfycbwWJFXNMHCaPvvnMYgQIOCmcRYjVR-JBXrAmtzYMJ9gcaLuhA-t-dgOYE7RTcrOwetM/exec"
+              class="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-emerald-500 font-mono text-[11px]"
+            />
+          </div>
+
+          <div class="flex gap-2">
+            <button onclick="saveGoogleScriptUrl()" class="bg-slate-900 text-white font-bold px-4 py-2 rounded-xl">Salvar URL</button>
+            <button onclick="savePatientToCloud(activePatientId)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2 rounded-xl shadow">
+              🚀 Salvar Paciente Ativo no Drive
+            </button>
+            <button onclick="loadPatientFromCloud(activePatientId, true)" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-5 py-2 rounded-xl">
+              📥 Carregar do Drive
+            </button>
+            <button onclick="listDrivePatients()" class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2 rounded-xl">
+              📋 Consultar Arquivos no Drive
+            </button>
+          </div>
+
+          <div id="syncStatusMessage" class="pt-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal for Creating Custom Food / Product Label -->
+  <div id="newFoodModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 border border-slate-200 text-xs max-h-[90vh] overflow-y-auto">
+      <!-- Modal Header -->
+      <div class="flex justify-between items-center border-b pb-3">
+        <div class="flex items-center gap-2">
+          <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+            <i data-lucide="tag" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-black text-slate-900 text-base">Cadastrar Alimento / Rótulo Comercial</h3>
+            <p class="text-[11px] text-slate-500">Adicione ao banco Dexie.js com conversão automática para base 100g</p>
+          </div>
+        </div>
+        <button onclick="closeNewFoodModal()" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+      </div>
+
+      <!-- Modal Tabs Switcher -->
+      <div class="flex border-b border-slate-200">
+        <button id="modalTabBtn-manual" onclick="switchFoodModalTab('manual')" class="flex-1 py-2.5 text-center font-bold border-b-2 border-emerald-600 text-emerald-600 flex items-center justify-center gap-2">
+          <i data-lucide="edit-3" class="w-4 h-4"></i> Inserção Manual de Rótulo
+        </button>
+        <button id="modalTabBtn-internet" onclick="switchFoodModalTab('internet')" class="flex-1 py-2.5 text-center font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-2">
+          <i data-lucide="globe" class="w-4 h-4"></i> 🌐 Buscar na Internet (Open Food Facts)
+        </button>
+      </div>
+
+      <!-- TAB 1: INSERÇÃO MANUAL DE RÓTULO -->
+      <div id="modalTabContent-manual" class="space-y-4">
+        <form onsubmit="handleSaveNewFood(event)" class="space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Nome do Produto / Alimento *</label>
+              <input id="newFoodName" type="text" required placeholder="Ex: Whey 100% HD" class="w-full p-2.5 border rounded-xl font-medium focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Marca / Fabricante</label>
+              <input id="newFoodBrand" type="text" placeholder="Ex: Black Skull, Growth, Nestlé" class="w-full p-2.5 border rounded-xl font-medium focus:ring-2 focus:ring-emerald-500">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Categoria *</label>
+              <select id="newFoodCategory" class="w-full p-2.5 border rounded-xl font-medium focus:ring-2 focus:ring-emerald-500">
+                <option value="Suplementos">Suplementos</option>
+                <option value="Carnes e Aves">Carnes e Aves</option>
+                <option value="Cereais e Leguminosas">Cereais e Leguminosas</option>
+                <option value="Frutas">Frutas</option>
+                <option value="Laticínios">Laticínios</option>
+                <option value="Oleaginosas e Pastas">Oleaginosas e Pastas</option>
+                <option value="Ovos">Ovos</option>
+                <option value="Pães">Pães</option>
+                <option value="Peixes e Frutos do Mar">Peixes e Frutos do Mar</option>
+                <option value="Tubérculos e Raízes">Tubérculos e Raízes</option>
+                <option value="Verduras e Legumes">Verduras e Legumes</option>
+                <option value="Óleos e Gorduras">Óleos e Gorduras</option>
+                <option value="Outros">Outros</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Origem / Fonte *</label>
+              <select id="newFoodSource" class="w-full p-2.5 border rounded-xl font-medium focus:ring-2 focus:ring-emerald-500">
+                <option value="Rótulo Comercial">Rótulo Comercial</option>
+                <option value="Meus Alimentos">Meus Alimentos (Receita Própria)</option>
+                <option value="TACO">TACO</option>
+                <option value="TBCA">TBCA</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Rótulo: Porção e Nutrientes informados na Embalagem -->
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+              <span class="font-black text-slate-900 text-xs flex items-center gap-1.5">
+                <i data-lucide="scale" class="w-3.5 h-3.5 text-emerald-600"></i> Informação Nutricional da Embalagem
+              </span>
+              <div class="flex items-center gap-1.5">
+                <label class="font-bold text-slate-600 text-[11px]">Tamanho da Porção:</label>
+                <input id="newFoodPortion" type="number" step="0.1" required min="1" value="30" oninput="updateFoodLabel100gPreview()" class="w-20 p-1.5 border rounded-lg font-bold text-center bg-white focus:ring-2 focus:ring-emerald-500">
+                <span class="font-bold text-slate-500 text-[11px]">g / ml</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-600 text-[11px] mb-1">Kcal na porção</label>
+                <input id="newFoodKcal" type="number" step="0.1" required value="120" oninput="updateFoodLabel100gPreview()" class="w-full p-2 border rounded-xl font-black text-emerald-700 bg-white">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 text-[11px] mb-1">Proteína (g)</label>
+                <input id="newFoodProtein" type="number" step="0.1" required value="24.0" oninput="updateFoodLabel100gPreview()" class="w-full p-2 border rounded-xl font-bold bg-white">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 text-[11px] mb-1">Carboidrato (g)</label>
+                <input id="newFoodCarb" type="number" step="0.1" required value="2.0" oninput="updateFoodLabel100gPreview()" class="w-full p-2 border rounded-xl font-bold bg-white">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 text-[11px] mb-1">Lipídios / Gord. (g)</label>
+                <input id="newFoodLipid" type="number" step="0.1" required value="1.5" oninput="updateFoodLabel100gPreview()" class="w-full p-2 border rounded-xl font-bold bg-white">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 text-[11px] mb-1">Fibra Alimentar (g)</label>
+                <input id="newFoodFiber" type="number" step="0.1" value="0.0" oninput="updateFoodLabel100gPreview()" class="w-full p-2 border rounded-xl font-bold bg-white">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-600 text-[11px] mb-1">Sódio (mg)</label>
+                <input id="newFoodSodium" type="number" step="0.1" value="80.0" oninput="updateFoodLabel100gPreview()" class="w-full p-2 border rounded-xl font-bold bg-white">
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Rule of Three 100g Preview Banner -->
+          <div class="bg-emerald-950/90 text-emerald-300 p-3.5 rounded-2xl border border-emerald-800/80 space-y-1">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span class="text-emerald-400 flex items-center gap-1.5">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Conversão para Base Padronizada (100g / 100ml):
+              </span>
+              <span class="bg-emerald-800/60 text-emerald-200 px-2 py-0.5 rounded text-[10px]">Regra de Três Ativa</span>
+            </div>
+            <p id="label100gPreviewText" class="text-xs font-mono font-bold text-white">
+              400 kcal • 80.0g Prot • 6.7g Carb • 5.0g Lip • 0.0g Fibra • 267mg Sódio (por 100g)
+            </p>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t">
+            <button type="button" onclick="closeNewFoodModal()" class="px-4 py-2 text-slate-500 font-bold hover:text-slate-700">Cancelar</button>
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-2.5 rounded-xl shadow transition-all flex items-center gap-2">
+              <i data-lucide="check" class="w-4 h-4"></i> Salvar no Dexie.js
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 2: BUSCA NA INTERNET (OPEN FOOD FACTS API) -->
+      <div id="modalTabContent-internet" class="space-y-4 hidden">
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+          <p class="text-slate-600 text-xs">
+            Digite o <strong>Código de Barras (EAN-13)</strong> ou o <strong>Nome do Produto Comercial</strong> para buscar na base global do Open Food Facts.
+          </p>
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="barcode" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input
+                id="openFoodSearchInput"
+                type="text"
+                placeholder="Ex: 7891000100103 ou Iogurte YoPRO Danone..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault();searchOpenFoodFacts();}"
+                class="w-full pl-9 pr-3 py-2 border rounded-xl font-medium focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <button
+              type="button"
+              onclick="searchOpenFoodFacts()"
+              class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow transition-all shrink-0"
+            >
+              <i data-lucide="search" class="w-3.5 h-3.5"></i> Consultar API
+            </button>
+          </div>
+        </div>
+
+        <div id="openFoodStatusMessage" class="hidden text-xs font-bold text-center py-2"></div>
+
+        <!-- Open Food Facts Results List -->
+        <div id="openFoodResultsContainer" class="space-y-2.5 max-h-60 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Swap Patient Meal -->
+  <div id="patientSwapModal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-zinc-950 text-white rounded-3xl max-w-sm w-full p-5 space-y-4 border border-zinc-800 text-xs shadow-2xl">
+      <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
+        <h3 id="swapMealTitle" class="font-bold text-white text-sm">Substituição</h3>
+        <button onclick="closeSwapModal()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+      <p class="text-zinc-300">Opções equivalentes de 20g de Proteína:</p>
+      <ul class="space-y-2">
+        <li class="p-2.5 bg-zinc-900 border border-zinc-800 rounded-xl flex justify-between text-zinc-200"><span>• Patinho Grelhado</span><strong class="text-red-400">100g</strong></li>
+        <li class="p-2.5 bg-zinc-900 border border-zinc-800 rounded-xl flex justify-between text-zinc-200"><span>• Filé de Tilápia</span><strong class="text-red-400">110g</strong></li>
+        <li class="p-2.5 bg-zinc-900 border border-zinc-800 rounded-xl flex justify-between text-zinc-200"><span>• Whey Protein Isolado</span><strong class="text-red-400">22g</strong></li>
+      </ul>
+      <button onclick="closeSwapModal()" class="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold py-2.5 rounded-xl shadow-md shadow-red-950/40 transition-all">Confirmar Troca</button>
+    </div>
+  </div>
+
+  <!-- Modal Patient App Login -->
+  <div id="patientLoginModal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-zinc-950 text-white rounded-3xl max-w-xs w-full p-5 space-y-4 border border-zinc-800 text-xs shadow-2xl">
+      <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
+        <h3 class="font-bold text-white text-sm">Identificação do Paciente</h3>
+        <button onclick="closePatientLoginModal()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+      
+      <form onsubmit="handlePatientAppLogin(event)" class="space-y-3">
+        <div>
+          <label class="block font-bold text-zinc-300 mb-1">Identificador ou ID</label>
+          <input
+            id="patientLoginIdInput"
+            type="text"
+            required
+            placeholder="Ex: paulo-vitor"
+            value="paulo-vitor"
+            class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl text-white font-bold focus:ring-2 focus:ring-red-600 outline-none"
+          />
+        </div>
+        <button type="submit" class="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold py-2.5 rounded-xl shadow-md shadow-red-950/40 transition-all">
+          Carregar Dieta do Google Drive
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cadastrar Novo Paciente -->
+  <div id="newPatientModal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-zinc-950 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-zinc-800 text-xs text-white">
+      <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+        <h3 class="font-black text-white text-base flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5 text-red-500"></i> Cadastrar Novo Paciente
+        </h3>
+        <button onclick="closeNewPatientModal()" class="text-zinc-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveNewPatient(event)" class="space-y-3.5">
+        <div>
+          <label class="block font-bold text-zinc-300 mb-1">Nome Completo *</label>
+          <input id="newPatientName" type="text" required placeholder="Ex: Carlos Eduardo Lima" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white placeholder-zinc-500 focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Sexo *</label>
+            <select id="newPatientGender" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none">
+              <option value="Masculino">Masculino</option>
+              <option value="Feminino">Feminino</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Idade (anos) *</label>
+            <input id="newPatientAge" type="number" required min="1" max="120" value="30" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Altura (m) *</label>
+            <input id="newPatientHeight" type="number" step="0.01" required min="0.5" max="2.5" value="1.75" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Peso Atual (kg) *</label>
+            <input id="newPatientWeight" type="number" step="0.1" required min="20" max="300" value="75.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-zinc-300 mb-1">Objetivo Clínico / Nutricional *</label>
+          <select id="newPatientObjective" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 focus:border-red-600 outline-none">
+            <option value="Perda de peso">Perda de peso / Emagrecimento</option>
+            <option value="Hipertrofia Muscular">Hipertrofia Muscular / Ganho de Massa</option>
+            <option value="Recomposição Corporal">Recomposição Corporal</option>
+            <option value="Performance Esportiva">Performance Esportiva</option>
+            <option value="Manutenção & Saúde">Manutenção & Saúde</option>
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+          <button type="button" onclick="closeNewPatientModal()" class="px-4 py-2 text-zinc-400 font-bold hover:text-white">Cancelar</button>
+          <button type="submit" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-red-950/40 transition-all flex items-center gap-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i> Criar e Salvar no Drive
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cadastrar Nova Avaliação Antropométrica / Evolução -->
+  <div id="newAssessmentModal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div class="bg-zinc-950 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-zinc-800 text-xs text-white">
+      <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+        <h3 class="text-base font-black text-white flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5 text-red-500"></i> Registrar Nova Reavaliação
+        </h3>
+        <button onclick="closeNewAssessmentModal()" class="text-zinc-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveNewAssessment(event)" class="space-y-3">
+        <div>
+          <label class="block font-bold text-zinc-300 mb-1">Data da Consulta / Medição *</label>
+          <input id="evalModalDate" type="date" required class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Peso Total (kg) *</label>
+            <input id="evalModalWeight" type="number" step="0.01" required placeholder="Ex: 75.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-black text-white focus:ring-2 focus:ring-red-600 outline-none">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">% de Gordura (%G)</label>
+            <input id="evalModalFatPercent" type="number" step="0.01" placeholder="Ex: 18.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-amber-400">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Massa Magra (kg)</label>
+            <input id="evalModalLeanMass" type="number" step="0.01" placeholder="Ex: 60.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Massa Gorda (kg)</label>
+            <input id="evalModalFatMass" type="number" step="0.01" placeholder="Ex: 15.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-zinc-300">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Cintura (cm)</label>
+            <input id="evalModalWaist" type="number" step="0.1" placeholder="Ex: 85.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Quadril (cm)</label>
+            <input id="evalModalHip" type="number" step="0.1" placeholder="Ex: 100.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Abdômen (cm)</label>
+            <input id="evalModalAbdomen" type="number" step="0.1" placeholder="Ex: 90.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Braço (cm)</label>
+            <input id="evalModalArm" type="number" step="0.1" placeholder="Ex: 35.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Coxa (cm)</label>
+            <input id="evalModalThigh" type="number" step="0.1" placeholder="Ex: 58.0" class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+          <button type="button" onclick="closeNewAssessmentModal()" class="px-4 py-2 text-zinc-400 font-bold hover:text-white">Cancelar</button>
+          <button type="submit" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-red-950/40 transition-all flex items-center gap-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i> Salvar e Atualizar Gráficos
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Check-in Diário de Adesão -->
+  <div id="adherenceCheckInModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-white text-xs">
+      <div class="flex justify-between items-center border-b border-zinc-800 pb-3">
+        <div>
+          <h3 class="font-black text-white text-lg flex items-center gap-2">
+            <i data-lucide="check-check" class="w-5 h-5 text-red-500"></i> Registrar Check-in de Adesão
+          </h3>
+          <p class="text-xs text-zinc-400">Registre o cumprimento das refeições e a hidratação do dia.</p>
+        </div>
+        <button onclick="closeAdherenceCheckInModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleSaveAdherenceCheckIn(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Data do Registro *</label>
+            <input id="adherenceModalDate" type="date" required class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-red-600 outline-none">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 mb-1">Água Consumida (Litros)</label>
+            <input id="adherenceModalWater" type="number" step="0.1" value="4.0" required class="w-full p-2.5 bg-zinc-900 border border-zinc-700 rounded-xl font-bold text-blue-400 focus:ring-2 focus:ring-red-600 outline-none">
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-2">
+          <h4 class="font-bold text-zinc-200 text-xs border-b border-zinc-800 pb-1">Status das Refeições do Dia</h4>
+
+          <div class="space-y-2.5" id="adherenceModalMealsContainer">
+            <!-- Renderizado dinamicamente com selects de status e observações -->
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+          <button type="button" onclick="closeAdherenceCheckInModal()" class="px-4 py-2 text-zinc-400 font-bold hover:text-white">Cancelar</button>
+          <button type="submit" class="bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-red-950/40 transition-all flex items-center gap-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i> Salvar Check-in no Dexie.js
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Guia Visual de Percentual de Gordura & Shape (11 Níveis Oficiais) -->
+  <div id="shapeGuideModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-3xl max-w-5xl w-full p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-zinc-800 pb-4">
+        <div>
+          <span class="bg-red-500/20 text-red-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-red-500/30 flex items-center gap-1 w-fit mb-1">
+            <i data-lucide="eye" class="w-3 h-3"></i> Seletor Visual NutriAx
+          </span>
+          <h3 class="font-black text-white text-xl flex items-center gap-2">
+            Guia Visual de Percentual de Gordura & Shape
+          </h3>
+          <p class="text-xs text-zinc-400">Selecione o shape alvo desejado para recalcular o déficit diário e a projeção de tempo.</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Gênero Tabs -->
+          <div class="bg-zinc-900 p-1 rounded-xl border border-zinc-800 flex gap-1 text-xs font-bold">
+            <button
+              id="shapeTabMale"
+              onclick="switchShapeGuideGender('Masculino')"
+              class="px-3 py-1.5 rounded-lg bg-red-600 text-white transition-all flex items-center gap-1"
+            >
+              Masculino ♂
+            </button>
+            <button
+              id="shapeTabFemale"
+              onclick="switchShapeGuideGender('Feminino')"
+              class="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-white transition-all flex items-center gap-1"
+            >
+              Feminino ♀
+            </button>
+          </div>
+
+          <button onclick="closeShapeGuideModal()" class="text-zinc-400 hover:text-white p-2 rounded-xl bg-zinc-900 border border-zinc-800">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Grid de 11 Cards Oficiais -->
+      <div id="shapeCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <!-- Renderizado dinamicamente pelo app.js -->
+      </div>
+
+      <div class="flex justify-between items-center pt-3 border-t border-zinc-800 text-xs">
+        <span class="text-zinc-500 text-[11px]">
+          * Padrão visual baseado em densitometria DEXA e Jackson & Pollock 7-Dobras.
+        </span>
+        <button
+          type="button"
+          onclick="closeShapeGuideModal()"
+          class="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold px-4 py-2 rounded-xl border border-zinc-700 transition-colors"
+        >
+          Fechar Guia
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Hidden Form & Iframe for 100% Bulletproof Google Drive Sync (No CORS issues) -->
+  <iframe name="nutriax_hidden_iframe" id="nutriax_hidden_iframe" style="display:none;"></iframe>
+  <form id="nutriaxSyncForm" action="" method="POST" target="nutriax_hidden_iframe" style="display:none;">
+    <input type="hidden" name="payload" id="nutriaxFormPayloadInput" value="" />
+  </form>
+  <form id="nutriaxGetForm" action="" method="GET" target="nutriax_hidden_iframe" style="display:none;">
+    <input type="hidden" name="action" id="nutriaxGetActionInput" value="" />
+    <input type="hidden" name="patientId" id="nutriaxGetPatientIdInput" value="" />
+    <input type="hidden" name="t" id="nutriaxGetTimestampInput" value="" />
+  </form>
+
+  <!-- Modal Editar Item da Prescrição -->
+  <div id="editPrescriptionModal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center z-50 hidden p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-3xl shadow-2xl w-full max-w-md">
+      <div class="flex items-center justify-between p-5 border-b border-zinc-800">
+        <div>
+          <h2 class="font-black text-white text-base flex items-center gap-2">
+            <i data-lucide="pencil" class="w-4 h-4 text-blue-400"></i> Editar Item da Prescrição
+          </h2>
+          <p id="editPrescFoodName" class="text-zinc-400 text-xs mt-0.5 font-mono"></p>
+        </div>
+        <button onclick="closeEditPrescriptionItemModal()" class="text-zinc-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="editPrescItemId">
+
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 text-xs mb-1">Quantidade</label>
+            <input id="editPrescQty" type="number" step="0.1" min="0.1" placeholder="100"
+              class="w-full p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl font-black text-white focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 text-xs mb-1">Unidade</label>
+            <select id="editPrescUnit" class="w-full p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+              <option value="g">g / Gramas</option>
+              <option value="ml">ml / Mililitros</option>
+              <option value="unidade">Unidade(s)</option>
+              <option value="colher de sopa">Colher de Sopa</option>
+              <option value="copo (200ml)">Copo (200ml)</option>
+              <option value="fatia">Fatia</option>
+              <option value="porção">Porção</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-zinc-300 text-xs mb-1">Refeição</label>
+            <select id="editPrescMeal" class="w-full p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+              <option>Café da manhã</option>
+              <option>Lanche manhã</option>
+              <option>Almoço</option>
+              <option>Pré-treino</option>
+              <option>Pós-treino</option>
+              <option>Jantar</option>
+              <option>Ceia</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-zinc-300 text-xs mb-1">Horário</label>
+            <input id="editPrescTime" type="text" placeholder="Ex: 07:00"
+              class="w-full p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl font-bold text-white focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-3 p-5 border-t border-zinc-800">
+        <button type="button" onclick="closeEditPrescriptionItemModal()"
+          class="flex-1 px-4 py-2.5 text-zinc-400 font-bold border border-zinc-700 rounded-xl hover:bg-zinc-800 transition-colors text-sm">
+          Cancelar
+        </button>
+        <button type="button" onclick="saveEditPrescriptionItem()"
+          class="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl transition-colors text-sm flex items-center justify-center gap-2">
+          <i data-lucide="check" class="w-4 h-4"></i> Salvar Alterações
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Scripts -->
+  <script src="db.js"></script>
+  <script src="math.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
